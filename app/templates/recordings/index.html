@@ -1,0 +1,32 @@
+{% extends 'app.html' %}
+{% from '_macros.html' import icon, csrf, team_tile with context %}
+{% block title %}Recordings{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Recordings</h1>
+  <p>{% if is_owner %}Class recordings stored on this EDUWatch server. Start a recording in a meeting with <strong>Record</strong>. Only you can see them until you share one with the class.{% else %}Your own recordings, and class recordings your teacher shared with you. Start your own with <strong>Record</strong> in a meeting (when your teacher allows it); only you and your teacher can see it.{% endif %}</p></div></div>
+<form method="get" class="inline-form card">
+  <div class="field"><label for="f-team">Class</label>
+    <select id="f-team" name="team"><option value="">All classes</option>{% for t in teams %}<option value="{{ t.team_id }}" {% if team == t.team_id %}selected{% endif %}>{{ t.name }}</option>{% endfor %}</select></div>
+  <div class="field"><label for="f-from">From</label><input id="f-from" name="from" type="date" value="{{ d_from or '' }}"></div>
+  <div class="field"><label for="f-to">To</label><input id="f-to" name="to" type="date" value="{{ d_to or '' }}"></div>
+  <button class="btn secondary" type="submit">Filter</button>
+</form>
+<section class="card mt">
+  {% if rows %}
+  <div class="table-wrap"><table>
+    <thead><tr><th>Recording</th><th>Class</th><th>Started</th><th class="num">Duration</th><th class="num">Size</th><th>Status</th><th>Recorded by</th>{% if is_owner %}<th>Shared</th><th>Keeps until</th>{% endif %}<th></th></tr></thead>
+    <tbody>{% for r in rows %}
+      <tr><td><a href="{{ url_for('recordings.view', recording_id=r.recording_id) }}">{{ r.title }}</a>{% if r.error %}<div class="muted small">{{ r.error }}</div>{% endif %}{% if r.size_bytes and not r.has_file and r.status != 'deleted' %}<div class="muted small">The video file is missing from the recordings folder on this computer.</div>{% endif %}</td>
+          <td><span class="row">{{ team_tile({'name': r.team_name, 'color': r.color}, 'sm') }} {{ r.team_name }}</span></td>
+          <td>{{ r.started_at.strftime('%Y-%m-%d %H:%M') if r.started_at else '—' }}</td>
+          <td class="num">{{ '%d:%02d'|format(r.duration_seconds // 60, r.duration_seconds % 60) }}</td>
+          <td class="num">{{ '%.1f'|format(r.size_bytes / 1048576) }} MB</td>
+          <td><span class="badge {{ {'completed': 'present', 'recording': 'live', 'paused': 'partial', 'interrupted': 'partial', 'failed': 'absent'}.get(r.status, '') }}">{{ r.status|title }}</span></td>
+          <td>{{ 'You' if r.started_by == session.get('user_id') else (r.by_name or '—') }}</td>
+          {% if is_owner %}<td>{{ 'Yes' if r.shared_with_team else 'No' }}</td><td>{{ r.retention_until or '—' }}</td>{% endif %}
+          <td class="row">{% if r.has_file %}<a class="btn secondary small" href="{{ url_for('recordings.view', recording_id=r.recording_id) }}">{{ icon('video', 'sm') }} Watch</a>
+              <a class="btn subtle small" href="{{ url_for('recordings.media', recording_id=r.recording_id, download=1) }}">{{ icon('download', 'sm') }}</a>{% endif %}</td></tr>
+    {% endfor %}</tbody></table></div>
+  {% else %}<p class="empty">No recordings{% if team or d_from or d_to %} match the filter{% endif %}.</p>{% endif %}
+</section>
+{% endblock %}
