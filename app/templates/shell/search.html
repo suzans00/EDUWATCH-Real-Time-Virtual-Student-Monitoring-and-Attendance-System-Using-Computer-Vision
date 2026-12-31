@@ -1,0 +1,22 @@
+{% extends 'app.html' %}
+{% from '_macros.html' import icon, avatar, team_tile with context %}
+{% block title %}Search{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Search</h1><p>{% if q %}Results for “{{ q }}”{% else %}Type at least 2 characters in the search box.{% endif %}</p></div></div>
+{% if q|length >= 2 %}
+<div class="grid two">
+  <section class="card"><h3>Classrooms</h3>
+    {% for t in teams %}<a class="listitem" href="{{ url_for('teams.team', team_id=t.team_id) }}">{{ team_tile(t, 'sm') }}<span class="grow"><span class="title">{{ t.name }}</span><span class="sub">{{ t.code }}</span></span></a>
+    {% else %}<p class="muted small">No classrooms.</p>{% endfor %}
+  </section>
+  <section class="card"><h3>People</h3>
+    {% for p in people %}<a class="listitem" href="{{ url_for('chat.start', user_id=p.user_id) }}">{{ avatar(p.name, p.avatar_color, '', p.user_id) }}<span class="grow"><span class="title">{{ p.name }}</span><span class="sub">{{ p.role|title }}{% if p.roll_no %} · {{ p.roll_no }}{% endif %}</span></span>{{ icon('chat', 'sm') }}</a>
+    {% else %}<p class="muted small">No people in your classrooms match.</p>{% endfor %}
+  </section>
+</div>
+<section class="card mt"><h3>Posts</h3>
+  {% for p in posts %}<a class="listitem" href="{{ url_for('teams.team', team_id=p.team_id, channel=p.channel_id) }}#post-{{ p.post_id }}">{{ icon('chat') }}<span class="grow"><span class="title">{{ p.body[:120] }}</span><span class="sub">{{ p.author }} · {{ p.team_name }} › {{ p.channel_name }} · {{ p.created_at|ago }}</span></span></a>
+  {% else %}<p class="muted small">No posts.</p>{% endfor %}
+</section>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,20 @@
+[Unit]
+Description=EDUWatch — live classes with attendance and engagement monitoring
+After=network-online.target mariadb.service mysql.service
+Wants=network-online.target
+
+[Service]
+User=__USER__
+Group=__USER__
+WorkingDirectory=__DIR__
+ExecStart=__DIR__/venv/bin/python run.py
+Restart=always
+RestartSec=3
+Environment=PYTHONUNBUFFERED=1
+# hardening
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+
+[Install]
+WantedBy=multi-user.target

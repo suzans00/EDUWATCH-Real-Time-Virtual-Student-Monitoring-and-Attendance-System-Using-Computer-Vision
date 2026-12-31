@@ -1,0 +1,46 @@
+{% extends 'app.html' %}
+{% from '_macros.html' import icon, team_tile with context %}
+{% block title %}Insights{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Insights</h1><p>Attendance, attention and alerts for every meeting. Export as CSV or PDF.</p></div>
+  <div class="row"><a class="btn secondary" href="{{ url_for('insights.reports_page') }}">{{ icon('file', 'sm') }} PDF reports</a></div></div>
+<div class="grid stats">
+  <div class="stat"><div class="value">{{ stats.meetings or 0 }}</div><div class="label">Meetings held</div></div>
+  <div class="stat present"><div class="value">{{ stats.attendance or 0 }}%</div><div class="label">Avg attendance</div></div>
+  <div class="stat"><div class="value">{{ stats.attention or 0 }}%</div><div class="label">Avg attention</div></div>
+  <div class="stat absent"><div class="value">{{ stats.alerts or 0 }}</div><div class="label">Alerts</div></div>
+</div>
+{% if teams %}
+<section class="card mt">
+  <div class="card-head"><h2>Class analytics</h2><span class="muted small">Student activity matrix, daily/weekly heatmaps, distraction matrix, baseline vs actual</span></div>
+  <div class="table-wrap"><table>
+    <tbody>{% for t in teams %}
+      <tr><td><span class="row">{{ team_tile(t, 'sm') }} <strong>{{ t.name }}</strong></span></td>
+        <td class="row">
+          <a class="btn secondary small" href="{{ url_for('activity.team_activity', team_id=t.team_id) }}">{{ icon('matrix', 'sm') }} Activity matrix</a>
+          <a class="btn subtle small" href="{{ url_for('activity.team_activity', team_id=t.team_id, view='distraction') }}">Distraction matrix</a>
+          <a class="btn subtle small" href="{{ url_for('activity.team_activity', team_id=t.team_id, view='baseline') }}">Baseline vs actual</a>
+          <a class="btn subtle small" href="{{ url_for('insights.reports_page', team=t.team_id) }}">PDF</a></td></tr>
+    {% endfor %}</tbody></table></div>
+</section>
+{% endif %}
+<section class="card mt">
+  {% if sessions %}
+  <div class="table-wrap"><table>
+    <thead><tr><th>Meeting</th><th>Classroom</th><th>Date</th><th>Status</th><th class="num">Present</th><th class="num">Attention</th><th class="num">Alerts</th><th>Export</th></tr></thead>
+    <tbody>
+    {% for s in sessions %}
+      <tr><td><a href="{{ url_for('insights.session_report', session_id=s.session_id) }}">{{ s.title }}</a></td>
+          <td><span class="row">{{ team_tile({'name': s.team_name, 'color': s.color}, 'sm') }} {{ s.team_name }}</span></td>
+          <td>{{ s.start_time.strftime('%Y-%m-%d %H:%M') if s.start_time else '—' }}</td>
+          <td><span class="badge {{ s.status }}">{{ s.status|title }}</span></td>
+          <td class="num">{{ s.present }}/{{ s.total }}</td>
+          <td class="num">{% if s.attention is not none %}{{ s.attention }}%{% else %}—{% endif %}</td>
+          <td class="num">{{ s.alerts }}</td>
+          <td class="row"><a class="btn secondary small" href="{{ url_for('insights.download', session_id=s.session_id, kind='attendance.csv') }}">CSV</a>
+                          <a class="btn secondary small" href="{{ url_for('insights.download', session_id=s.session_id, kind='report.pdf') }}">PDF</a></td></tr>
+    {% endfor %}
+    </tbody></table></div>
+  {% else %}<p class="empty">No meetings yet. Start one from a classroom with <strong>Meet now</strong>.</p>{% endif %}
+</section>
+{% endblock %}

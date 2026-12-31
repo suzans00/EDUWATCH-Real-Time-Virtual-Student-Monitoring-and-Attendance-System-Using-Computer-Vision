@@ -1,0 +1,5 @@
+# NOT NEEDED: EDUWatch ships models/yolov8s.onnx and yolov8n.onnx and runs YOLOv8 with OpenCV (no PyTorch).
+# Install this only if you want to use a different Ultralytics .pt model instead of the ONNX file
+# (delete models/yolov8n.onnx and set YOLO_MODEL=yolov8s.pt, for example).
+#   pip install -r requirements-yolo.txt
+ultralytics==8.3.40

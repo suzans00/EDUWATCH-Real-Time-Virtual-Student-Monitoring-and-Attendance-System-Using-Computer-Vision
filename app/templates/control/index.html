@@ -1,0 +1,181 @@
+{% extends 'app.html' %}
+{% from '_macros.html' import icon, csrf, team_tile with context %}
+{% block title %}Control center{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Control center</h1>
+  <p>Monitoring, AI detection, camera and microphone permissions, audio analysis, recordings and system status for your classes. Every change is recorded in the audit log.</p></div></div>
+<nav class="tabs" aria-label="Control sections">
+  {% for key, label in [('live', 'Live meetings'), ('settings', 'Class settings'), ('people', 'Students'), ('system', 'System status'), ('audit', 'Audit log')] %}
+    <a href="{{ url_for('control.index', tab=key) }}" {% if tab == key %}aria-current="page"{% endif %}>{{ label }}</a>
+  {% endfor %}
+  <a href="{{ url_for('recordings.index') }}">Recordings</a>
+</nav>
+
+{% if tab == 'live' %}
+<section class="mt">
+  {% if live %}
+  <div class="grid two">
+    {% for s in live %}
+    <article class="card">
+      <div class="card-head"><h2 class="row">{{ team_tile({'name': s.team_name, 'color': s.color}, 'sm') }} {{ s.title }}</h2>
+        <span class="badge live">Live</span></div>
+      <p class="muted">{{ s.team_name }} · started {{ s.start_time|ago }} · {{ s.online }} online
+        {% if s.room_cams %} · <strong>classroom camera on</strong>{% endif %}
+        {% if s.recording %} · <span class="badge high">{{ icon('record', 'sm') }} {{ s.recording.status|title }}</span>{% endif %}</p>
+      <div class="ctl-grid mt-s">
+        {% for key, label, on_text, off_text in [
+            ('monitoring', 'Engagement monitoring', 'Running', 'Paused'),
+            ('allowCam', 'Student cameras', 'Allowed', 'Turned off'),
+            ('allowMic', 'Student microphones', 'Allowed', 'Muted'),
+            ('audio', 'Audio analysis', 'On', 'Off'),
+            ('allowShare', 'Student screen sharing', 'Allowed', 'Off'),
+            ('nudges', 'Focus reminders', 'On', 'Off')] %}
+        <form method="post" action="{{ url_for('control.save_session', session_id=s.session_id) }}" class="ctl">
+          {{ csrf() }}<input type="hidden" name="key" value="{{ key }}">
+          <span class="ctl-label">{{ label }}</span>
+          <span class="badge {{ 'present' if s.settings[key] else 'absent' }}">{{ on_text if s.settings[key] else off_text }}</span>
+          <button class="btn secondary small" type="submit">{{ 'Turn off' if s.settings[key] else 'Turn on' }}</button>
+        </form>
+        {% endfor %}
+      </div>
+      <div class="row mt-s">
+        <a class="btn join small" href="{{ url_for('meetings.meet', session_id=s.session_id) }}">{{ icon('video', 'sm') }} Open meeting</a>
+        <a class="btn secondary small" href="{{ url_for('activity.team_activity', team_id=s.team_id, view='distraction', session=s.session_id) }}">{{ icon('matrix', 'sm') }} Distraction matrix</a>
+      </div>
+    </article>
+    {% endfor %}
+  </div>
+  {% else %}
+  <p class="empty card">No live meetings right now. Start one from a classroom with <strong>Meet now</strong>; its controls appear here.</p>
+  {% endif %}
+</section>
+
+{% elif tab == 'settings' %}
+<section class="mt">
+  {% if not teams %}<p class="empty card">Create a classroom first.</p>{% else %}
+  <form method="get" action="{{ url_for('control.index') }}" class="inline-form card">
+    <input type="hidden" name="tab" value="settings">
+    <div class="field"><label for="team-pick">Class</label>
+      <select id="team-pick" name="team" data-autosubmit>{% for t in teams %}<option value="{{ t.team_id }}" {% if team and t.team_id == team.team_id %}selected{% endif %}>{{ t.name }}</option>{% endfor %}</select></div>
+    <button class="btn secondary" type="submit">Open</button>
+  </form>
+  {% if team %}
+  <form method="post" action="{{ url_for('control.save_team', team_id=team.team_id) }}" class="mt">{{ csrf() }}
+    <div class="grid two">
+      <fieldset class="card">
+        <legend>Video and monitoring</legend>
+        <label class="check"><input type="checkbox" name="monitoring_enabled" value="1" {% if st.monitoring_enabled %}checked{% endif %}> Engagement monitoring on</label>
+        <label class="check mt-s"><input type="checkbox" name="monitor_only_scheduled" value="1" {% if st.monitor_only_scheduled %}checked{% endif %}> Analyse only during the weekly class times</label>
+        <p class="hint">Class times are set on the classroom page (Schedule). Without any class times, monitoring runs whenever a meeting is live.</p>
+        <label class="check mt-s"><input type="checkbox" name="allow_student_cam" value="1" {% if st.allow_student_cam %}checked{% endif %}> Students may turn on their camera</label>
+        <label class="check mt-s"><input type="checkbox" name="allow_student_mic" value="1" {% if st.allow_student_mic %}checked{% endif %}> Students may unmute their microphone</label>
+      </fieldset>
+      <fieldset class="card">
+        <legend>AI detection (YOLOv8)</legend>
+        <label class="check"><input type="checkbox" name="yolo_enabled" value="1" {% if st.yolo_enabled %}checked{% endif %}> Detect phones, books, laptops and extra people</label>
+        <div class="field mt-s"><label for="yolo_confidence">Detection confidence threshold</label>
+          <input id="yolo_confidence" name="yolo_confidence" type="number" min="0.10" max="0.95" step="any" value="{{ '%.2f'|format(st.yolo_confidence) }}">
+          <div class="hint">For books, laptops and extra people. Higher = fewer but surer detections (0.10–0.95).</div></div>
+        <div class="field"><label for="phone_confidence">Phone detection confidence threshold</label>
+          <input id="phone_confidence" name="phone_confidence" type="number" min="0.10" max="0.95" step="any" value="{{ '%.2f'|format(st.phone_confidence) }}">
+          <div class="hint">Phones look small on a webcam, so they have their own, lower threshold (default 0.35). A phone must be seen in two
+            checks in a row (or very clearly once) before the student is marked distracted.</div></div>
+        <p class="hint"><a href="{{ url_for('control.detect_test') }}">Test object detection with your own camera or a photo →</a></p>
+      </fieldset>
+      <fieldset class="card">
+        <legend>Audio analysis</legend>
+        <label class="check"><input type="checkbox" name="audio_analysis" value="1" {% if st.audio_analysis %}checked{% endif %}> Measure speech, noise and silence</label>
+        <div class="field mt-s"><label for="audio_sensitivity">Sound detection sensitivity (1–10)</label>
+          <input id="audio_sensitivity" name="audio_sensitivity" type="range" min="1" max="10" step="1" value="{{ st.audio_sensitivity }}" data-out="sens-out">
+          <div class="hint">Current: <output id="sens-out">{{ st.audio_sensitivity }}</output>. 1 = only loud sound counts, 10 = very quiet sound counts.</div></div>
+        <label class="check"><input type="checkbox" name="analyze_teacher_audio" value="1" {% if st.analyze_teacher_audio %}checked{% endif %}> Teacher audio</label>
+        <label class="check mt-s"><input type="checkbox" name="analyze_student_audio" value="1" {% if st.analyze_student_audio %}checked{% endif %}> Student audio</label>
+        <label class="check mt-s"><input type="checkbox" name="detect_noise" value="1" {% if st.detect_noise %}checked{% endif %}> Background noise detection</label>
+        <p class="hint">Only sound levels are sent — never audio. Speakers are known from whose device measured the sound; EDUWatch does not identify people from their voice.</p>
+      </fieldset>
+      <fieldset class="card">
+        <legend>Recordings</legend>
+        <div class="field"><label for="recording_retention_days">Keep recordings for (days)</label>
+          <input id="recording_retention_days" name="recording_retention_days" type="number" min="1" max="3650" value="{{ st.recording_retention_days }}">
+          <div class="hint">After this many days a recording is deleted automatically. Applies to new recordings.</div></div>
+      </fieldset>
+      <fieldset class="card span-2">
+        <legend>Baseline matrix (expected classroom activity)</legend>
+        <div class="grid three">
+          <div class="field"><label for="b1">Attentive windows (%)</label><input id="b1" name="base_attentive_pct" type="number" min="0" max="100" step="any" value="{{ st.base_attentive_pct|round(1) }}"></div>
+          <div class="field"><label for="b2">Teacher speaking time (%)</label><input id="b2" name="base_teacher_talk_pct" type="number" min="0" max="100" step="any" value="{{ st.base_teacher_talk_pct|round(1) }}"></div>
+          <div class="field"><label for="b3">Student speaking time (%)</label><input id="b3" name="base_student_talk_pct" type="number" min="0" max="100" step="any" value="{{ st.base_student_talk_pct|round(1) }}"></div>
+          <div class="field"><label for="b4">Participation events per student-hour</label><input id="b4" name="base_participation_hour" type="number" min="0" max="600" step="any" value="{{ st.base_participation_hour|round(2) }}"></div>
+          <div class="field"><label for="b5">Acceptable distraction events per student-hour</label><input id="b5" name="base_distraction_hour" type="number" min="0.1" max="600" step="any" value="{{ st.base_distraction_hour|round(2) }}"></div>
+        </div>
+        <h3 class="mt-s">Index weights</h3>
+        <div class="grid four">
+          <div class="field"><label for="w1">Attention</label><input id="w1" name="w_attention" type="number" min="0" max="100" value="{{ st.w_attention }}"></div>
+          <div class="field"><label for="w2">Participation</label><input id="w2" name="w_participation" type="number" min="0" max="100" value="{{ st.w_participation }}"></div>
+          <div class="field"><label for="w3">Student speaking</label><input id="w3" name="w_speaking" type="number" min="0" max="100" value="{{ st.w_speaking }}"></div>
+          <div class="field"><label for="w4">Distraction</label><input id="w4" name="w_distraction" type="number" min="0" max="100" value="{{ st.w_distraction }}"></div>
+        </div>
+        <p class="hint">Deviation % = (actual − baseline) ÷ baseline × 100. Classroom activity index = Σ weight × min(actual ÷ baseline, 1.5) ÷ Σ weight × 100
+          (for distraction: baseline ÷ actual). It describes observed activity only — not learning, ability or intelligence.</p>
+      </fieldset>
+    </div>
+    <div class="row mt"><button class="btn" type="submit">{{ icon('check', 'sm') }} Save settings for {{ team.name }}</button></div>
+  </form>
+  {% endif %}{% endif %}
+</section>
+
+{% elif tab == 'people' %}
+<section class="card mt">
+  <p class="muted">Add or remove students on each classroom's page (Students). Face registration is done by each student.</p>
+  {% if people %}
+  <div class="table-wrap"><table>
+    <thead><tr><th>Class</th><th>Roll no.</th><th>Student</th><th>Face</th><th class="num">Attendance</th><th>Last seen</th><th></th></tr></thead>
+    <tbody>{% for p in people %}
+      <tr><td>{{ p.team_name }}</td><td>{{ p.roll_no }}</td><td>{{ p.name }}<div class="muted small">{{ p.email }}</div></td>
+          <td>{% if p.face_registered %}<span class="badge present">Registered</span>{% else %}<span class="badge partial">Not yet</span>{% endif %}</td>
+          <td class="num">{% if p.attendance is not none %}{{ p.attendance }}%{% else %}—{% endif %}</td>
+          <td>{{ p.last_seen|ago if p.last_seen else '—' }}</td>
+          <td><a class="btn subtle small" href="{{ url_for('teams.team', team_id=p.team_id, tab='members') }}">Manage</a></td></tr>
+    {% endfor %}</tbody></table></div>
+  {% else %}<p class="empty">No students in your classes yet.</p>{% endif %}
+</section>
+
+{% elif tab == 'system' %}
+<section class="mt">
+  <div class="grid stats">
+    <div class="stat"><div class="value">{{ sys.live_meetings }}</div><div class="label">Live meetings</div></div>
+    <div class="stat"><div class="value">{{ sys.monitors }}</div><div class="label">Students analysed</div></div>
+    <div class="stat"><div class="value">{{ sys.room_cameras }}</div><div class="label">Classroom cameras</div></div>
+    <div class="stat"><div class="value">{{ sys.busy }}/{{ sys.workers }}</div><div class="label">Analysis workers busy</div></div>
+  </div>
+  <div class="grid two mt">
+    <div class="card"><h2>AI models</h2>
+      <ul class="plain">{% for m in sys.models %}<li class="row"><span class="badge {{ 'present' if m.ok else 'absent' }}">{{ 'OK' if m.ok else 'Off' }}</span> <strong>{{ m.name }}</strong> <span class="muted">{{ m.value }}</span></li>{% endfor %}</ul></div>
+    <div class="card"><h2>Server</h2>
+      <ul class="plain">
+        <li>Connections: <strong>{{ sys.sockets }}</strong></li>
+        <li>Disk free: <strong>{{ sys.disk_free_gb }} GB</strong> of {{ sys.disk_total_gb }} GB</li>
+        <li>Recordings stored: <strong>{{ sys.recordings_mb }} MB</strong></li>
+        <li>Database size: <strong>{{ sys.db_mb }} MB</strong></li>
+        <li>Running for: <strong>{{ sys.uptime_min }} min</strong> (process {{ sys.pid }})</li>
+      </ul></div>
+  </div>
+  <div class="card mt"><h2>Recent errors and warnings</h2>
+    {% if sys.errors %}<pre class="log">{% for e in sys.errors %}{{ e }}
+{% endfor %}</pre>{% else %}<p class="empty">No errors logged.</p>{% endif %}
+    <p class="hint">Full logs: <code>logs/eduwatch.log</code> and <code>logs/errors.log</code> on the server.</p></div>
+</section>
+
+{% elif tab == 'audit' %}
+<section class="card mt">
+  {% if audit %}
+  <div class="table-wrap"><table>
+    <thead><tr><th>When</th><th>Action</th><th>Target</th><th>Details</th><th>Address</th></tr></thead>
+    <tbody>{% for a in audit %}
+      <tr><td>{{ a.created_at.strftime('%Y-%m-%d %H:%M:%S') }}</td><td>{{ a.action.replace('_', ' ') }}</td>
+          <td>{{ a.target_type or '' }} {{ a.target_id or '' }}</td><td class="small mono">{{ a.detail or '' }}</td><td>{{ a.ip_address or '' }}</td></tr>
+    {% endfor %}</tbody></table></div>
+  {% else %}<p class="empty">No control actions yet.</p>{% endif %}
+</section>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,164 @@
+{% extends 'app.html' %}
+{% from '_macros.html' import icon with context %}
+{% block title %}Report: {{ s.title }}{% endblock %}
+{% block content %}
+{% set st = states or {} %}
+{% set windows = (st.windows or 0)|int %}
+<div class="page-head">
+  <div><a class="small" href="{{ url_for('insights.index') }}">{{ icon('left', 'sm') }} Insights</a>
+    <h1>{{ s.title }}</h1>
+    <p>{{ s.team_name }} · <span class="room-id">{{ s.code }}</span> · {{ s.start_time.strftime('%Y-%m-%d %H:%M') if s.start_time else '' }}{% if s.end_time %}–{{ s.end_time.strftime('%H:%M') }}{% endif %}
+       · <span class="badge {{ s.status }}">{{ s.status|title }}</span></p></div>
+  <div class="row">
+    {% if s.status == 'live' %}<a class="btn join" href="{{ url_for('meetings.meet', session_id=s.session_id) }}">Back to meeting</a>{% endif %}
+    <a class="btn secondary" href="{{ url_for('insights.download', session_id=s.session_id, kind='attendance.csv') }}">{{ icon('download', 'sm') }} Attendance CSV</a>
+    <a class="btn secondary" href="{{ url_for('insights.download', session_id=s.session_id, kind='engagement.csv') }}">{{ icon('download', 'sm') }} Engagement CSV</a>
+    <a class="btn" href="{{ url_for('insights.download', session_id=s.session_id, kind='report.pdf') }}">{{ icon('download', 'sm') }} PDF report</a>
+  </div>
+</div>
+<div class="grid stats">
+  <div class="stat"><div class="value">{{ attendance|length }}</div><div class="label">Students</div></div>
+  <div class="stat present"><div class="value">{{ counts.present }}</div><div class="label">Present</div></div>
+  <div class="stat distracted"><div class="value">{{ counts.partial }}</div><div class="label">Partial</div></div>
+  <div class="stat absent"><div class="value">{{ counts.absent }}</div><div class="label">Absent</div></div>
+  <div class="stat"><div class="value">{{ st.attention or 0 }}%</div><div class="label">Avg attention</div></div>
+  <div class="stat sleeping"><div class="value">{{ alerts|length }}</div><div class="label">Alerts</div></div>
+</div>
+<div class="grid two mt">
+  <section class="card">
+    <h3>Time in each state</h3>
+    {% if windows %}
+      <svg viewBox="0 0 100 6" preserveAspectRatio="none" width="100%" height="16" role="img"
+           aria-label="{% for k in ['present','distracted','sleeping','absent'] %}{{ k }} {{ (((st[k] or 0)|float) * 100 / windows)|round|int }}% {% endfor %}">
+        {% set ns = namespace(x=0) %}
+        {% for key, color in [('present', '#16a34a'), ('distracted', '#f59e0b'), ('sleeping', '#7c3aed'), ('absent', '#dc2626')] %}
+          {% set w = ((st[key] or 0)|float) * 100 / windows %}
+          <rect x="{{ ns.x }}" y="0" width="{{ w }}" height="6" fill="{{ color }}"></rect>
+          {% set ns.x = ns.x + w %}
+        {% endfor %}
+      </svg>
+      <div class="legend">{% for key in ['present', 'distracted', 'sleeping', 'absent'] %}<span><i class="{{ key }}"></i>{{ key|title }} {{ (((st[key] or 0)|float) * 100 / windows)|round|int }}%</span>{% endfor %}</div>
+    {% else %}<p class="empty">No analysis data was recorded.</p>{% endif %}
+  </section>
+  <section class="card">
+    <h3>Class attention per minute</h3>
+    {% if timeline %}
+      {% set n = timeline|length %}
+      <svg viewBox="0 0 {{ n * 10 }} 100" preserveAspectRatio="none" width="100%" height="140" role="img" aria-label="Average class attention per minute over {{ n }} minutes">
+        <line x1="0" y1="50" x2="{{ n * 10 }}" y2="50" stroke="#e2e8f0" stroke-width="0.5"></line>
+        {% for t in timeline %}{% set h = (t.attention or 0)|float %}
+          <rect x="{{ loop.index0 * 10 + 1.5 }}" y="{{ 100 - h }}" width="7" height="{{ h }}" fill="#2563eb"><title>{{ t.minute }} — {{ t.attention }}%</title></rect>{% endfor %}
+      </svg>
+      <div class="bars-x"><span>{{ timeline[0].minute }}</span><span>{{ timeline[-1].minute }}</span></div>
+    {% else %}<p class="empty">No analysis data was recorded.</p>{% endif %}
+  </section>
+</div>
+<section class="card mt">
+  <h3>Attendance</h3>
+  {% if attendance %}
+  <div class="table-wrap"><table>
+    <thead><tr><th>Roll No</th><th>Name</th><th>Status</th><th class="num">Attendance</th><th>Time breakdown</th><th class="num">Verified present</th><th class="num">Camera off (approved)</th><th class="num">Camera unavailable</th><th class="num">Disconnected</th><th class="num">Attention</th><th class="num">Distracted</th><th class="num">Sleeping</th><th class="num">Alerts</th><th>Face verified</th></tr></thead>
+    <tbody>
+    {% macro mins(x) %}{% if x %}{{ (x // 60)|int }}:{{ '%02d'|format((x % 60)|int) }}{% else %}—{% endif %}{% endmacro %}
+    {% for a in attendance %}
+      <tr><td class="mono">{{ a.roll_no }}</td><td>{{ a.name }}</td><td><span class="badge {{ a.status }}">{{ a.status|title }}</span></td>
+          <td class="num">{{ a.attendance_percentage }}%</td>
+          <td><svg viewBox="0 0 100 6" preserveAspectRatio="none" width="140" height="10" role="img"
+                   aria-label="Verified present {{ a.bar[0] }}%, camera off approved {{ a.bar[1] }}%, camera unavailable {{ a.bar[2] }}%, disconnected {{ a.bar[3] }}%">
+                <rect x="0" y="0" width="100" height="6" fill="#e2e8f0"></rect>
+                {% set ns = namespace(x=0) %}
+                {% for w, color in [(a.bar[0], '#16a34a'), (a.bar[1], '#2563eb'), (a.bar[2], '#475569'), (a.bar[3], '#f59e0b')] %}
+                  <rect x="{{ ns.x }}" y="0" width="{{ w }}" height="6" fill="{{ color }}"></rect>{% set ns.x = ns.x + w %}
+                {% endfor %}</svg></td>
+          <td class="num">{{ mins(a.present_seconds) }}</td><td class="num">{{ mins(a.approved_off_seconds) }}</td>
+          <td class="num">{{ mins(a.unavailable_seconds) }}</td><td class="num">{{ mins(a.disconnected_seconds) }}</td>
+          <td class="num">{% if a.attention is not none %}{{ a.attention }}%{% else %}—{% endif %}</td>
+          <td class="num">{{ a.distracted_windows }}</td><td class="num">{{ a.sleeping_windows }}</td><td class="num">{{ a.alerts }}</td>
+          <td>{{ 'Yes' if a.face_verified else 'No' }}</td></tr>
+    {% endfor %}
+    </tbody></table></div>
+  <div class="calc-legend mt-s"><span><i class="k-present"></i>Verified present</span><span><i class="k-approved"></i>Camera off (approved)</span><span><i class="k-unavail"></i>Camera unavailable</span><span><i class="k-disconnected"></i>Disconnected</span><span><i class="k-none"></i>Not seen / not in class</span></div>
+  <p class="small muted mt">Attendance % = verified present time (camera active and the student's face seen) ÷ class length. Present ≥ {{ config.ATTENDANCE_PRESENT_PCT|int }}%, partial ≥ {{ config.ATTENDANCE_PARTIAL_PCT|int }}%. Approved camera-off, camera-unavailable and disconnected time are recorded separately and never counted as verified presence. Distracted/sleeping count 3-second windows.</p>
+  {% else %}<p class="empty">No attendance records.</p>{% endif %}
+</section>
+<section class="card mt">
+  <h3>How attendance is calculated</h3>
+  <div class="grid two">
+    <div class="table-wrap"><table>
+      <thead><tr><th>Condition</th><th>Camera status</th><th>Verified presence</th><th>Attendance treatment</th></tr></thead>
+      <tbody>
+        <tr><td>Student present</td><td>Active</td><td>Yes</td><td>Counts as present time</td></tr>
+        <tr><td>Student absent (face not seen)</td><td>Active</td><td>No</td><td>Counts as absent</td></tr>
+        <tr><td>Approved camera off</td><td>Off (approved)</td><td>No</td><td>Kept apart; not verified presence</td></tr>
+        <tr><td>Unexpected camera off</td><td>Disconnected</td><td>No</td><td>Flagged as camera unavailable</td></tr>
+        <tr><td>Student sleeping</td><td>Active</td><td>Yes</td><td>Counts presence, records sleeping</td></tr>
+        <tr><td>Student distracted</td><td>Active</td><td>Yes</td><td>Counts presence, records distraction</td></tr>
+        <tr><td>Network disconnected</td><td>Disconnected</td><td>No</td><td>Disconnected time recorded</td></tr>
+      </tbody></table></div>
+    <div>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Example</th><th class="num">Value</th></tr></thead>
+        <tbody>
+          <tr><td>Total class duration</td><td class="num">60 minutes</td></tr>
+          <tr><td>Verified present duration</td><td class="num">50 minutes</td></tr>
+          <tr><td>Camera unavailable duration</td><td class="num">10 minutes</td></tr>
+          <tr><td>Attendance percentage</td><td class="num">50 ÷ 60 × 100 = 83.33%</td></tr>
+          <tr><td>Required for Present</td><td class="num">{{ config.ATTENDANCE_PRESENT_PCT|int }}% or more</td></tr>
+          <tr><td>Final status</td><td class="num"><span class="badge present">Present</span></td></tr>
+        </tbody></table></div>
+      <div class="calc-bar" role="img" aria-label="50 of 60 minutes verified present, 10 minutes camera unavailable"><span class="cb-present"></span><span class="cb-unavail"></span></div>
+    </div>
+  </div>
+</section>
+<section class="card mt">
+  <h3>Camera permission history</h3>
+  {% if camera_history %}
+  <div class="table-wrap"><table>
+    <thead><tr><th>Requested</th><th>Student</th><th>Request</th><th>Reason</th><th>Decision</th><th>Decided</th><th>By</th></tr></thead>
+    <tbody>{% for r in camera_history %}
+      <tr><td>{{ r.requested_at.strftime('%H:%M:%S') }}</td><td>{{ r.student_name }} <span class="muted small mono">{{ r.roll_no }}</span></td>
+          <td>{{ {'camera_off': 'Turn camera off', 'camera_on': 'Turn camera back on', 'teacher_request': 'Teacher asked for camera'}[r.request_type] }}</td>
+          <td>{{ r.reason or '—' }}</td><td><span class="badge">{{ r.status|title }}</span></td>
+          <td>{{ r.reviewed_at.strftime('%H:%M:%S') if r.reviewed_at else '—' }}</td><td>{{ r.teacher_name or '—' }}</td></tr>
+    {% endfor %}</tbody></table></div>
+  {% else %}<p class="empty">No camera requests in this class.</p>{% endif %}
+</section>
+{% if polls %}
+<section class="card mt">
+  <h3>Polls &amp; quick quizzes</h3>
+  <div class="grid two">
+  {% for p in polls %}
+    <div class="poll">
+      <div class="row"><strong class="grow">{{ p.question }}</strong><span class="small muted">{{ p.total }} votes · {{ p.participation }}% of class{% if p.right_pct is not none %} · {{ p.right_pct }}% right{% endif %}</span></div>
+      <svg viewBox="0 0 100 {{ p.options|length * 10 }}" width="100%" height="{{ p.options|length * 26 }}" role="img" aria-label="Results for {{ p.question }}" preserveAspectRatio="none">
+        {% for o in p.options %}<rect x="0" y="{{ loop.index0 * 10 + 6 }}" width="{{ p.pct[loop.index0] }}" height="3" rx="1" fill="{{ '#16a34a' if p.correct == loop.index0 else '#2563eb' }}"></rect>{% endfor %}
+      </svg>
+      <ul class="poll-bars">{% for o in p.options %}<li class="{{ 'right' if p.correct == loop.index0 else '' }}">{{ o }}{% if p.correct == loop.index0 %} ✓{% endif %} — <strong>{{ p.pct[loop.index0] }}%</strong> ({{ p.counts[loop.index0] }})</li>{% endfor %}</ul>
+    </div>
+  {% endfor %}
+  </div>
+</section>
+{% endif %}
+
+{% if board_ops %}
+<section class="card mt">
+  <div class="card-head"><h3>Whiteboard</h3><button class="btn secondary small" type="button" data-board-download="board-view">{{ icon('download', 'sm') }} Download PNG</button></div>
+  <canvas id="board-view" class="board-view" data-board="{{ board_ops }}" data-name="whiteboard-{{ s.session_id }}" aria-label="Whiteboard from this meeting"></canvas>
+</section>
+{% endif %}
+
+<section class="card mt">
+  <h3>Alert history</h3>
+  {% if alerts %}
+  <div class="table-wrap"><table>
+    <thead><tr><th>Time</th><th>Student</th><th>Type</th><th>Severity</th><th>Message</th><th>Acknowledged</th></tr></thead>
+    <tbody>
+    {% for a in alerts %}
+      <tr><td>{{ a.created_at.strftime('%H:%M:%S') }}</td><td><span class="mono">{{ a.roll_no }}</span> {{ a.name }}</td><td>{{ a.type|replace('_', ' ')|title }}</td>
+          <td><span class="badge {{ a.severity }}">{{ a.severity|title }}</span></td><td>{{ a.message }}</td><td>{{ 'Yes' if a.acknowledged else 'No' }}</td></tr>
+    {% endfor %}
+    </tbody></table></div>
+  {% else %}<p class="empty">No alerts were raised.</p>{% endif %}
+</section>
+{% endblock %}
+{% block page_scripts %}<script src="{{ url_for('static', filename='js/whiteboard.js') }}"></script>{% endblock %}

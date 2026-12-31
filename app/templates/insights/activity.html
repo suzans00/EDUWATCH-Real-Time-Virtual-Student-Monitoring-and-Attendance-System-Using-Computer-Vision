@@ -1,0 +1,149 @@
+{% extends 'app.html' %}
+{% from '_macros.html' import icon with context %}
+{% block title %}Activity — {{ t.name }}{% endblock %}
+{% macro pctcell(v) %}<td class="num {{ heat(v) }}">{% if v is not none %}{{ v }}%{% else %}—{% endif %}</td>{% endmacro %}
+{% macro dash(v, suffix='') %}{% if v is not none %}{{ v }}{{ suffix }}{% else %}—{% endif %}{% endmacro %}
+{% block content %}
+<div class="page-head"><div><h1>{{ t.name }} — class activity</h1>
+  <p>Built only from recorded observations. <span class="observed-tag">Observed</span> = measured directly (time, speech, clicks).
+     <span class="ai-tag">AI estimate</span> = classified by the vision engine from 3-second windows. Neither measures learning or ability.</p></div>
+  <div class="row"><a class="btn secondary" href="{{ url_for('insights.index') }}">{{ icon('left', 'sm') }} Insights</a>
+    <a class="btn secondary" href="{{ url_for('insights.reports_page', team=t.team_id, **{'from': d_from, 'to': d_to}) }}">{{ icon('file', 'sm') }} PDF report</a></div></div>
+
+<nav class="tabs" aria-label="Activity views">
+  {% for key, label in [('students', 'Student matrix'), ('daily', 'Daily'), ('weekly', 'Weekly'), ('classroom', 'Classroom'), ('distraction', 'Distraction matrix'), ('baseline', 'Baseline vs actual')] %}
+    <a href="{{ url_for('activity.team_activity', team_id=t.team_id, view=key, **{'from': d_from, 'to': d_to}) }}" {% if view == key %}aria-current="page"{% endif %}>{{ label }}</a>
+  {% endfor %}
+</nav>
+
+<form method="get" class="inline-form card mt">
+  <input type="hidden" name="view" value="{{ view }}">
+  <div class="field"><label for="a-from">From</label><input id="a-from" name="from" type="date" value="{{ d_from }}"></div>
+  <div class="field"><label for="a-to">To</label><input id="a-to" name="to" type="date" value="{{ d_to }}"></div>
+  {% if view in ('students', 'distraction', 'baseline') %}
+  <div class="field"><label for="a-session">Meeting</label><select id="a-session" name="session">
+    {% if view != 'distraction' %}<option value="">All meetings in the period</option>{% endif %}
+    {% for s in all_sessions|reverse %}<option value="{{ s.session_id }}" {% if session_id == s.session_id %}selected{% endif %}>{{ (s.start_time or s.created_at).strftime('%d %b %H:%M') }} — {{ s.title }}</option>{% endfor %}
+  </select></div>{% endif %}
+  <button class="btn secondary" type="submit">Show</button>
+  {% if view == 'students' %}<a class="btn subtle" href="{{ url_for('activity.team_activity_csv', team_id=t.team_id, session=session_id or '', **{'from': d_from, 'to': d_to}) }}">{{ icon('download', 'sm') }} CSV</a>{% endif %}
+</form>
+
+{% if view == 'students' %}
+<section class="card mt">
+  <div class="card-head"><h2>Student activity matrix</h2><span class="muted">{{ sm.sessions|length }} meeting(s)</span></div>
+  {% if sm.rows %}
+  <div class="table-wrap"><table class="matrix">
+    <thead>
+      <tr><th colspan="2"></th><th colspan="9" class="colgroup-obs">Observed</th><th colspan="7" class="colgroup-ai">AI estimate</th><th></th></tr>
+      <tr><th>Roll</th><th>Student</th>
+        <th class="num">Meetings</th><th class="num">Minutes</th><th class="num">Speaking (s)</th><th class="num">Chat</th><th class="num">Hands</th>
+        <th class="num">Polls</th><th class="num">Shares</th><th class="num">Participation /h</th><th class="num">Movement</th>
+        <th class="num">Attentive</th><th class="num">Distracted</th><th class="num">Sleeping</th><th class="num">Absent</th><th class="num">Attention</th>
+        <th class="num">Distraction events</th><th class="num">Per hour</th><th class="num">Trend</th></tr>
+    </thead>
+    <tbody>{% for r in sm.rows %}
+      <tr><td>{{ r.roll_no }}</td><td>{{ r.name }}{% if r.room_windows %} <span class="muted small">(room camera)</span>{% endif %}</td>
+        <td class="num">{{ r.sessions }}</td><td class="num">{{ r.minutes }}</td><td class="num">{{ r.speaking_seconds }}</td>
+        <td class="num">{{ r.chat }}</td><td class="num">{{ r.hand }}</td><td class="num">{{ r.poll_vote }}</td><td class="num">{{ r.screen_share }}</td>
+        <td class="num">{{ dash(r.participation_hour) }}</td><td class="num">{{ r.movement }}</td>
+        {{ pctcell(r.attentive_pct) }}<td class="num">{{ dash(r.distracted_pct, '%') }}</td><td class="num">{{ dash(r.sleeping_pct, '%') }}</td>
+        <td class="num">{{ dash(r.absent_pct, '%') }}</td>{{ pctcell(r.attention) }}
+        <td class="num">{{ r.distraction_events }}</td><td class="num">{{ dash(r.distraction_hour) }}</td>
+        <td class="num">{% if r.trend is none %}—{% elif r.trend >= 0 %}<span class="trend-up">▲ {{ r.trend }}</span>{% else %}<span class="trend-down">▼ {{ -r.trend }}</span>{% endif %}</td></tr>
+    {% endfor %}</tbody></table></div>
+  <p class="hint">Attentive / distracted / sleeping / absent = share of the student's analysed 3-s windows. Distraction events = sleeping, distracted and phone alerts plus phone/book/laptop detections.
+     Trend = attentive % compared with the same-length period before. Speaking time comes from the student's own microphone.</p>
+  {% else %}<p class="empty">No students in this class.</p>{% endif %}
+</section>
+
+{% elif view in ('daily', 'weekly') %}
+<section class="card mt">
+  <div class="card-head"><h2>{{ 'Daily' if view == 'daily' else 'Weekly' }} activity matrix — attentive windows (%)</h2></div>
+  {% if pm.periods %}
+  <div class="table-wrap"><table class="matrix">
+    <thead><tr><th>Roll</th><th>Student</th>{% for p in pm.periods %}<th class="num">{{ p }}</th>{% endfor %}<th class="num">Average</th></tr></thead>
+    <tbody>{% for r in pm.rows %}
+      <tr><td>{{ r.roll_no }}</td><td>{{ r.name }}</td>{% for v in r.cells %}{{ pctcell(v) }}{% endfor %}{{ pctcell(r.average) }}</tr>
+    {% endfor %}
+      <tr><th colspan="2">Class</th>{% for v in pm.totals %}{{ pctcell(v) }}{% endfor %}<td></td></tr>
+    </tbody></table></div>
+  <div class="legend-row mt-s">Heatmap: <span><span class="sw heat-0"></span>0%</span><span><span class="sw heat-5"></span>50%</span><span><span class="sw heat-10"></span>100%</span><span><span class="sw heat-na"></span>no data</span></div>
+  {% else %}<p class="empty">No analysed meetings in this period.</p>{% endif %}
+</section>
+
+{% elif view == 'classroom' %}
+<section class="card mt">
+  <div class="card-head"><h2>Classroom matrix — one row per meeting</h2></div>
+  {% if classroom %}
+  <div class="table-wrap"><table class="matrix">
+    <thead><tr><th>Date</th><th>Meeting</th><th class="num">Attended</th><th class="num">Attentive</th><th class="num">Distracted</th><th class="num">Sleeping</th>
+      <th class="num">Teacher talk</th><th class="num">Student talk</th><th class="num">Participation /student-h</th><th class="num">Distraction /student-h</th>
+      <th class="num">Noise (s)</th><th class="num">Room camera avg people</th><th></th></tr></thead>
+    <tbody>{% for m in classroom %}
+      <tr><td>{{ m.date.strftime('%Y-%m-%d %H:%M') }}</td><td>{{ m.title }}</td><td class="num">{{ m.attended }}/{{ m.enrolled }}</td>
+        {{ pctcell(m.attentive_pct) }}<td class="num">{{ dash(m.distracted_pct, '%') }}</td><td class="num">{{ dash(m.sleeping_pct, '%') }}</td>
+        <td class="num">{{ dash(m.teacher_talk_pct, '%') }}</td><td class="num">{{ dash(m.student_talk_pct, '%') }}</td>
+        <td class="num">{{ dash(m.participation_hour) }}</td><td class="num">{{ dash(m.distraction_hour) }}</td>
+        <td class="num">{{ m.noise_seconds }}</td><td class="num">{{ dash(m.room_detected) }}</td>
+        <td class="row"><a class="btn subtle small" href="{{ url_for('activity.team_activity', team_id=t.team_id, view='distraction', session=m.session_id, **{'from': d_from, 'to': d_to}) }}">Matrix</a>
+          <a class="btn subtle small" href="{{ url_for('insights.session_report', session_id=m.session_id) }}">Report</a></td></tr>
+    {% endfor %}</tbody></table></div>
+  {% else %}<p class="empty">No meetings in this period.</p>{% endif %}
+</section>
+
+{% elif view == 'distraction' %}
+<section class="card mt">
+  <div class="card-head"><h2>Distraction matrix{% if dm and dm.title %} — {{ dm.title }}{% endif %}</h2></div>
+  {% if dm and dm.columns %}
+  <p class="dm-intro">This chart shows how each student appeared on camera, moment by moment, through the class. Each row is one student and each
+    small square is {{ dm.bin_minutes }} minute{{ '' if dm.bin_minutes == 1 else 's' }} of the lesson. A square takes the colour of what EDUWatch saw
+    most often in that time: <strong>green</strong> when the student was following the class, <strong>orange</strong> when they were looking away or
+    using a phone, <strong>purple</strong> when their eyes stayed closed, and <strong>red</strong> when they were not in front of the camera.
+    Pale grey means there was no picture to judge. The number at the end of a row counts the orange and purple squares, so you can see at a glance
+    who drifted off and when. The bottom row is the whole class: the redder it gets, the more students were off-task at that moment — a useful hint
+    about which part of the lesson lost their attention.</p>
+  <div class="dm-wrap"><table class="dm">
+    <thead><tr><th></th>{% for c in dm.columns %}<th class="t">{{ c }}</th>{% endfor %}<th class="name">&nbsp;Times off-task</th></tr></thead>
+    <tbody>
+      {% for r in dm.rows %}<tr><th class="name">{{ r.roll_no }} {{ r.name }}</th>
+        {% for c in r.cells %}<td class="cell st-{{ c.state }}" title="{{ dm.columns[loop.index0] }} — {{ c.state }}"></td>{% endfor %}
+        <td class="num">&nbsp;{{ r.problems }}</td></tr>{% endfor %}
+      <tr><th class="name">Whole class (red = many off-task)</th>{% for v in dm.totals %}<td class="cell {{ heat(100 - v if v is not none else none) }}" title="{{ v if v is not none else 'no data' }}%"></td>{% endfor %}<td></td></tr>
+      {% if dm.room_rows %}<tr><th class="name muted" colspan="2">Classroom camera</th></tr>
+        {% for r in dm.room_rows %}<tr><th class="name">{{ r.name }}</th>{% for c in r.cells %}<td class="cell st-{{ c.state }}"></td>{% endfor %}<td></td></tr>{% endfor %}{% endif %}
+    </tbody></table></div>
+  <div class="legend-row mt-s">
+    <span><span class="sw st-present"></span>Following the class</span><span><span class="sw st-distracted"></span>Looking away / phone</span>
+    <span><span class="sw st-sleeping"></span>Eyes closed</span><span><span class="sw st-absent"></span>Not on camera</span>
+    <span><span class="sw st-unknown"></span>Face not visible (classroom camera)</span><span><span class="sw st-none"></span>No picture</span></div>
+  <p class="hint">A colour is only a summary of what the camera saw. A student can look away while thinking or taking notes, so read the chart
+    together with what you know about the class — it shows behaviour in front of the camera, not how much someone learned.</p>
+  {% else %}<p class="empty">No analysed data for this meeting.</p>{% endif %}
+</section>
+
+{% elif view == 'baseline' %}
+<section class="mt">
+  <div class="grid two">
+    <div class="card"><h2>Classroom activity index</h2>
+      <div class="index-big">{{ dash(cmp.index) }}</div>
+      <p class="hint">100 = every weighted indicator exactly at its baseline (capped at 150 per indicator). Compared with {{ cmp.history_sessions }} earlier meeting(s) for the history column.
+        Change the baseline and weights in <a href="{{ url_for('control.index', tab='settings', team=t.team_id) }}">Control center → Class settings</a>.</p></div>
+    <div class="card"><h2>How it is calculated</h2>
+      <p class="small">Deviation % = (actual − baseline) ÷ baseline × 100.<br>
+        Index = Σ wᵢ × min(rᵢ, 1.5) ÷ Σ wᵢ × 100, with rᵢ = actual ÷ baseline (distraction: baseline ÷ actual, fewer is better).
+        Teacher speaking time is shown for comparison but has no weight. All values come from stored records; nothing is estimated beyond the vision windows.</p></div>
+  </div>
+  <div class="card mt"><div class="table-wrap"><table class="matrix">
+    <thead><tr><th>Indicator</th><th class="num">Baseline</th><th class="num">Actual</th><th class="num">Deviation</th><th class="num">History avg</th><th class="num">vs history</th><th class="num">Weight</th><th>Actual vs baseline</th></tr></thead>
+    <tbody>{% for r in cmp.rows %}
+      <tr><td>{{ r.label }}</td><td class="num">{{ r.baseline }}</td><td class="num"><strong>{{ dash(r.actual) }}</strong></td>
+        <td class="num">{% if r.deviation is none %}—{% else %}<span class="{{ 'dev-pos' if (r.deviation >= 0) == (r.higher_is_better != false) else 'dev-neg' }}">{{ '%+.1f'|format(r.deviation) }}%</span>{% endif %}</td>
+        <td class="num">{{ dash(r.history) }}</td><td class="num">{% if r.history_deviation is not none %}{{ '%+.1f'|format(r.history_deviation) }}%{% else %}—{% endif %}</td>
+        <td class="num">{{ r.weight }}</td>
+        <td>{% if r.actual is not none and r.baseline %}<div class="bar-track"><div class="bar-fill {{ 'good' if (r.actual >= r.baseline) == (r.higher_is_better != false) else 'bad' }}" data-width="{{ [100, (r.actual / r.baseline * 66.7)|round]|min }}"></div></div>{% endif %}</td></tr>
+    {% endfor %}</tbody></table></div></div>
+</section>
+{% endif %}
+{% endblock %}
+{% block page_scripts %}<script src="{{ url_for('static', filename='js/bars.js') }}"></script>{% endblock %}

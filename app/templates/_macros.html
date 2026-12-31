@@ -1,0 +1,23 @@
+{% macro icon(name, cls='') -%}
+<svg class="ic {{ cls }}" aria-hidden="true" focusable="false"><use href="{{ url_for('static', filename='img/icons.svg') }}#i-{{ name }}"></use></svg>
+{%- endmacro %}
+
+{% macro avatar(name, color, size='', user_id=None) -%}
+<span class="avatar {{ size }} c-{{ (color or '#1d5fbf')[1:] }}" aria-hidden="true">{{ name|initials }}{% if user_id %}<i class="dot" data-presence="{{ user_id }}"></i>{% endif %}</span>
+{%- endmacro %}
+
+{% macro team_tile(t, size='') -%}
+<span class="team-tile {{ size }} c-{{ (t.color or '#1d5fbf')[1:] }}" aria-hidden="true">{{ t.name|initials }}</span>
+{%- endmacro %}
+
+{% macro flashes() -%}
+{% with messages = get_flashed_messages(with_categories=true) %}
+  {% if messages %}
+    <ul class="flashes" role="status">
+      {% for cat, msg in messages %}<li class="flash {{ cat if cat in ('success','error','info') else 'info' }}">{{ msg }}</li>{% endfor %}
+    </ul>
+  {% endif %}
+{% endwith %}
+{%- endmacro %}
+
+{% macro csrf() -%}<input type="hidden" name="csrf_token" value="{{ csrf_token }}">{%- endmacro %}

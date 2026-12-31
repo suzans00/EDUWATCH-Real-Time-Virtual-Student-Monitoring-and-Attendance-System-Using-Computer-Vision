@@ -1,0 +1,56 @@
+{% extends 'app.html' %}
+{% from '_macros.html' import icon, avatar, csrf with context %}
+{% block title %}{{ a.title }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><a class="small" href="{{ url_for('assignments.index') }}">{{ icon('left', 'sm') }} Assignments</a><h1>{{ a.title }}</h1>
+    <p>{{ a.team_name }} · {% if a.due_at %}Due {{ a.due_at.strftime('%A %d %B %Y, %H:%M') }}{% else %}No due date{% endif %}{% if a.points %} · {{ a.points }} points{% endif %}</p></div>
+  {% if a.my_role == 'owner' %}<form method="post" action="{{ url_for('assignments.delete', assignment_id=a.assignment_id) }}" data-confirm="Delete this assignment and all submissions?">{{ csrf() }}<button class="btn secondary small" type="submit">{{ icon('trash', 'sm') }} Delete</button></form>{% endif %}
+</div>
+<div class="grid two">
+  <section class="card">
+    <h3>Instructions</h3>
+    <div class="post"><div class="main"><div class="body">{{ a.instructions or 'No instructions.' }}</div></div></div>
+    {% if a.file_id %}<div class="ref-card"><span class="icon">{{ icon('file') }}</span><span class="grow">{{ a.file_name }}</span><a class="btn small secondary" href="{{ url_for('teams.download', file_id=a.file_id) }}">{{ icon('download', 'sm') }} Download</a></div>{% endif %}
+  </section>
+  {% if a.my_role == 'member' %}
+  <section class="card">
+    <h3>Your work</h3>
+    {% if mine %}
+      <p>Handed in {{ mine.submitted_at.strftime('%d %b %Y, %H:%M') }}{% if a.due_at and mine.submitted_at > a.due_at %} <span class="badge absent">Late</span>{% endif %}</p>
+      {% if mine.grade is not none %}<p><span class="badge present">Grade {{ mine.grade|round(1) }}{% if a.points %}/{{ a.points }}{% endif %}</span></p>{% if mine.feedback %}<p class="muted">Feedback: {{ mine.feedback }}</p>{% endif %}{% endif %}
+      {% if mine.body %}<div class="post"><div class="main"><div class="body">{{ mine.body }}</div></div></div>{% endif %}
+      {% if mine.file_id %}<div class="ref-card"><span class="icon">{{ icon('file') }}</span><span class="grow">{{ mine.original_name }}</span><a class="btn small secondary" href="{{ url_for('teams.download', file_id=mine.file_id) }}">Download</a></div>{% endif %}
+      <hr><p class="small muted">You can hand in again; it replaces your previous work{% if mine.grade is not none %} and removes the grade{% endif %}.</p>
+    {% endif %}
+    <form method="post" enctype="multipart/form-data" action="{{ url_for('assignments.submit', assignment_id=a.assignment_id) }}">
+      {{ csrf() }}
+      <div class="field"><label for="s-body">Answer</label><textarea id="s-body" name="body" maxlength="10000"></textarea></div>
+      <div class="field"><label for="s-file">Attach a file</label><input id="s-file" name="file" type="file"></div>
+      <button class="btn" type="submit">Hand in</button>
+    </form>
+  </section>
+  {% endif %}
+</div>
+{% if a.my_role == 'owner' %}
+<section class="card mt">
+  <h3>Submissions</h3>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Student</th><th>Handed in</th><th>Work</th><th>Grade</th></tr></thead>
+    <tbody>
+    {% for s in subs %}
+      <tr><td><span class="row">{{ avatar(s.name, s.avatar_color, 'sm') }} {{ s.name }} <span class="mono small muted">{{ s.roll_no }}</span></span></td>
+          <td>{% if s.submitted_at %}{{ s.submitted_at.strftime('%d %b %H:%M') }}{% if a.due_at and s.submitted_at > a.due_at %} <span class="badge absent">Late</span>{% endif %}{% else %}<span class="badge">Not handed in</span>{% endif %}</td>
+          <td>{% if s.body %}<details><summary>Answer</summary><div class="small">{{ s.body }}</div></details>{% endif %}{% if s.file_id %}<a href="{{ url_for('teams.download', file_id=s.file_id) }}">{{ icon('file', 'sm') }} {{ s.original_name }}</a>{% endif %}</td>
+          <td>{% if s.submitted_at %}
+            <form class="inline-form" method="post" action="{{ url_for('assignments.grade', assignment_id=a.assignment_id, student_id=s.user_id) }}">
+              {{ csrf() }}
+              <div class="field"><label class="sr-only" for="g-{{ s.user_id }}">Grade</label><input id="g-{{ s.user_id }}" name="grade" type="number" step="0.5" min="0" {% if a.points %}max="{{ a.points }}"{% endif %} value="{{ s.grade if s.grade is not none else '' }}" placeholder="{{ a.points or 'Grade' }}"></div>
+              <div class="field"><label class="sr-only" for="f-{{ s.user_id }}">Feedback</label><input id="f-{{ s.user_id }}" name="feedback" type="text" maxlength="1000" value="{{ s.feedback or '' }}" placeholder="Feedback"></div>
+              <button class="btn small" type="submit">{{ 'Update' if s.grade is not none else 'Return' }}</button>
+            </form>{% endif %}</td></tr>
+    {% else %}<tr><td colspan="4" class="muted">No students in this classroom.</td></tr>{% endfor %}
+    </tbody></table></div>
+</section>
+{% endif %}
+{% endblock %}

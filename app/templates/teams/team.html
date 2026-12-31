@@ -1,0 +1,224 @@
+{% extends 'app.html' %}
+{% from '_macros.html' import icon, avatar, team_tile, flashes, csrf with context %}
+{% block title %}{{ t.name }}{% endblock %}
+{% block ws_class %}has-detail{% endblock %}
+{% block workspace %}
+{% set owner = t.my_role == 'owner' %}
+<aside class="listpane" aria-label="Classroom channels">
+  <div class="head">
+    <a class="btn subtle small" href="{{ url_for('teams.index') }}">{{ icon('left', 'sm') }} All classrooms</a>
+  </div>
+  <div class="scroll">
+    <div class="listitem" aria-current="page">{{ team_tile(t, 'sm') }}<span class="grow"><span class="title">{{ t.name }}</span><span class="sub">Room ID {{ t.code }}</span></span></div>
+    <div class="section-label">Channels</div>
+    {% for c in channels %}
+      <a class="listitem" href="{{ url_for('teams.team', team_id=t.team_id, channel=c.channel_id) }}" {% if c.channel_id == channel.channel_id and tab == 'posts' %}aria-current="page"{% endif %}>
+        {{ icon('hash', 'sm') }}<span class="grow"><span class="title">{{ c.name }}</span></span></a>
+    {% endfor %}
+    {% if owner %}
+      <details class="mt-s">
+        <summary class="btn subtle small">{{ icon('plus', 'sm') }} Add channel</summary>
+        <form class="mt-s" method="post" action="{{ url_for('teams.add_channel', team_id=t.team_id) }}">
+          {{ csrf() }}
+          <div class="field"><label for="ch-name">Channel name</label><input id="ch-name" name="name" type="text" maxlength="80" required></div>
+          <button class="btn small" type="submit">Create</button>
+        </form>
+      </details>
+    {% endif %}
+  </div>
+</aside>
+
+<section class="detail">
+  <div class="detail-head">
+    <div class="row1">
+      <a class="btn subtle icon back" href="{{ url_for('teams.index') }}" aria-label="Back to classrooms">{{ icon('left') }}</a>
+      {{ team_tile(t, 'sm') }}
+      <h1>{% if tab == 'posts' %}{{ channel.name }}{% else %}{{ t.name }}{% endif %}</h1>
+      <span class="spacer"></span>
+      {% set join_url = public_url(url_for('main.join_link', code=t.code)) %}
+      <details class="share-pop">
+        <summary class="btn secondary">{{ icon('link', 'sm') }} Share</summary>
+        <div class="share-panel">
+          <strong>Invite classmates to {{ t.name }}</strong>
+          <p class="small muted">Room ID <span class="room-id">{{ t.code }}</span> — or send this link:</p>
+          <input type="text" readonly value="{{ join_url }}" class="mono share-input" aria-label="Join link">
+          <div class="row mt-s">
+            <button class="btn small" type="button" data-copy="{{ join_url }}">{{ icon('link', 'sm') }} Copy link</button>
+            <button class="btn secondary small" type="button" data-native-share="{{ join_url }}" data-title="Join {{ t.name }} on EDUWatch" hidden>Share…</button>
+          </div>
+          <img class="qr mt-s" src="{{ url_for('main.qr', u=join_url) }}" alt="QR code to join {{ t.name }}" width="160" height="160">
+        </div>
+      </details>
+      {% if live %}
+        <a class="btn join" href="{{ url_for('meetings.meet', session_id=live.session_id) }}"><span class="pulse"></span> Join meeting</a>
+      {% elif owner %}
+        <form method="post" action="{{ url_for('meetings.meet_now', team_id=t.team_id) }}">{{ csrf() }}
+          <button class="btn" type="submit">{{ icon('video', 'sm') }} Meet now</button></form>
+      {% endif %}
+    </div>
+    <nav class="tabs" aria-label="Classroom sections">
+      <a href="{{ url_for('teams.team', team_id=t.team_id, channel=channel.channel_id) }}" {% if tab == 'posts' %}aria-current="page"{% endif %}>Posts</a>
+      <a href="{{ url_for('teams.team', team_id=t.team_id, tab='files') }}" {% if tab == 'files' %}aria-current="page"{% endif %}>Files</a>
+      <a href="{{ url_for('assignments.index') }}">Assignments</a>
+      <a href="{{ url_for('teams.team', team_id=t.team_id, tab='members') }}" {% if tab == 'members' %}aria-current="page"{% endif %}>Students</a>
+      <a href="{{ url_for('teams.team', team_id=t.team_id, tab='schedule') }}" {% if tab == 'schedule' %}aria-current="page"{% endif %}>Schedule</a>
+      <a href="{{ url_for('teams.team', team_id=t.team_id, tab='attendance') }}" {% if tab == 'attendance' %}aria-current="page"{% endif %}>Attendance</a>
+      {% if owner %}<a href="{{ url_for('teams.team', team_id=t.team_id, tab='settings') }}" {% if tab == 'settings' %}aria-current="page"{% endif %}>Settings</a>{% endif %}
+    </nav>
+  </div>
+
+  <div class="detail-body {% if tab == 'posts' %}posts-tab{% endif %}" id="detail-body" data-team-id="{{ t.team_id }}" data-channel-id="{{ channel.channel_id }}"
+       data-feed="{{ url_for('teams.feed', channel_id=channel.channel_id) }}" data-tab="{{ tab }}">
+    {{ flashes() }}
+
+    {% if tab == 'posts' %}
+      <div id="posts">{% include 'teams/_posts.html' %}</div>
+      <div class="composer">
+        <form method="post" enctype="multipart/form-data" action="{{ url_for('teams.add_post', channel_id=channel.channel_id) }}" id="new-post">
+          {{ csrf() }}
+          <label class="btn subtle icon attach" title="Attach a file or photo">{{ icon('attach') }}<span class="sr-only">Attach a file</span>
+            <input type="file" name="file" class="file-input" data-chip="post-chip"></label>
+          <div class="grow-col">
+            <span class="file-chip" id="post-chip" hidden></span>
+            <label class="sr-only" for="post-body">New conversation</label>
+            <textarea id="post-body" name="body" placeholder="Start a new conversation in {{ channel.name }}… (attach notes, photos or files with the clip)" maxlength="8000"></textarea>
+          </div>
+          <button class="btn icon" type="submit" aria-label="Post">{{ icon('send') }}</button>
+        </form>
+      </div>
+
+    {% elif tab == 'files' %}
+      <section class="card">
+        <form class="inline-form" method="post" enctype="multipart/form-data" action="{{ url_for('teams.upload', team_id=t.team_id) }}">
+          {{ csrf() }}
+          <div class="field"><label for="file">Upload a file (max {{ config.MAX_UPLOAD_MB }} MB)</label><input id="file" name="file" type="file" required></div>
+          <button class="btn" type="submit">{{ icon('attach', 'sm') }} Upload</button>
+        </form>
+      </section>
+      <section class="card mt">
+        {% if files %}
+        <div class="table-wrap"><table>
+          <thead><tr><th>Name</th><th>Shared by</th><th>When</th><th class="num">Size</th><th></th></tr></thead>
+          <tbody>
+          {% for f in files %}
+            <tr><td><a href="{{ url_for('teams.download', file_id=f.file_id) }}">{{ icon('file', 'sm') }} {{ f.original_name }}</a></td><td>{{ f.uploader }}</td>
+                <td>{{ f.created_at|ago }}</td><td class="num">{{ (f.size_bytes / 1024)|round(1) }} KB</td>
+                <td class="num">{% if owner or f.uploader_id == current_user.id %}<form method="post" action="{{ url_for('teams.delete_file', file_id=f.file_id) }}" data-confirm="Delete this file?">{{ csrf() }}<button class="btn subtle icon" type="submit" aria-label="Delete {{ f.original_name }}">{{ icon('trash', 'sm') }}</button></form>{% endif %}</td></tr>
+          {% endfor %}
+          </tbody></table></div>
+        {% else %}<p class="empty">No files yet.</p>{% endif %}
+      </section>
+
+    {% elif tab == 'members' %}
+      {% if owner %}
+      <section class="card">
+        <div class="card-head"><h3>Add students</h3><span class="small muted">Or share room ID <span class="room-id">{{ t.code }}</span> · link <code>{{ public_url(url_for('main.join_link', code=t.code)) }}</code>
+          <button class="btn subtle small" type="button" data-copy="{{ public_url(url_for('main.join_link', code=t.code)) }}">{{ icon('link', 'sm') }} Copy link</button></span></div>
+        <form class="inline-form" method="post" action="{{ url_for('teams.enroll', team_id=t.team_id) }}">
+          {{ csrf() }}
+          <div class="field"><label for="roll_numbers">Roll numbers</label><textarea id="roll_numbers" name="roll_numbers" aria-describedby="roll-hint"></textarea>
+            <div class="hint" id="roll-hint">Separate with commas, spaces or new lines. Students must have signed up first.</div></div>
+          <button class="btn" type="submit">Add</button>
+        </form>
+      </section>
+      {% endif %}
+      <section class="card mt">
+        <div class="table-wrap"><table>
+          <thead><tr><th>Name</th><th>Roll No</th><th>Role</th><th>Face</th><th class="num">Avg attendance</th><th></th></tr></thead>
+          <tbody>
+          {% for m in members %}
+            <tr><td><span class="row">{{ avatar(m.name, m.avatar_color, 'sm', m.user_id) }} {{ m.name }}</span></td>
+                <td class="mono">{{ m.roll_no or '—' }}</td>
+                <td>{% if m.role == 'owner' %}<span class="badge owner">Owner</span>{% else %}Student{% endif %}</td>
+                <td>{% if m.role == 'member' %}{% if m.face_registered %}<span class="badge present">Registered{% if m.calibrated %} · calibrated{% endif %}</span>{% else %}<span class="badge absent">Missing</span>{% endif %}{% endif %}</td>
+                <td class="num">{% if m.avg_attendance is not none %}{{ m.avg_attendance }}%{% else %}—{% endif %}</td>
+                <td class="num">
+                  {% if m.user_id != current_user.id %}<a class="btn subtle icon" href="{{ url_for('chat.start', user_id=m.user_id) }}" aria-label="Chat with {{ m.name }}">{{ icon('chat', 'sm') }}</a>{% endif %}
+                  {% if owner and m.role == 'member' %}<form method="post" action="{{ url_for('teams.remove_member', team_id=t.team_id, user_id=m.user_id) }}" data-confirm="Remove {{ m.name }} from the classroom?">{{ csrf() }}<button class="btn subtle icon" type="submit" aria-label="Remove {{ m.name }}">{{ icon('trash', 'sm') }}</button></form>{% endif %}
+                  {% if not owner and m.user_id == current_user.id %}<form method="post" action="{{ url_for('teams.remove_member', team_id=t.team_id, user_id=m.user_id) }}" data-confirm="Leave this classroom?">{{ csrf() }}<button class="btn secondary small" type="submit">Leave classroom</button></form>{% endif %}
+                </td></tr>
+          {% endfor %}
+          </tbody></table></div>
+      </section>
+
+    {% elif tab == 'schedule' %}
+      <div class="grid two">
+        <section class="card">
+          <h3>Weekly class times</h3>
+          {% if owner %}
+          <form class="inline-form" method="post" action="{{ url_for('teams.add_schedule', team_id=t.team_id) }}">
+            {{ csrf() }}
+            <div class="field"><label for="day">Day</label><select id="day" name="day_of_week">{% for d in days %}<option value="{{ loop.index0 }}">{{ d }}</option>{% endfor %}</select></div>
+            <div class="field"><label for="start_time">Start</label><input id="start_time" name="start_time" type="time" required></div>
+            <div class="field"><label for="end_time">End</label><input id="end_time" name="end_time" type="time" required></div>
+            <button class="btn" type="submit">Add</button>
+          </form>
+          {% endif %}
+          {% if schedules %}
+          <table class="mt"><tbody>
+          {% for s in schedules %}
+            <tr><td>{{ days[s.day_of_week] }}</td><td>{{ s.start_time|string|truncate(5, True, '') }}–{{ s.end_time|string|truncate(5, True, '') }}</td>
+                <td class="num">{% if owner %}<form method="post" action="{{ url_for('teams.delete_schedule', team_id=t.team_id, schedule_id=s.schedule_id) }}">{{ csrf() }}<button class="btn subtle icon" type="submit" aria-label="Remove">{{ icon('trash', 'sm') }}</button></form>{% endif %}</td></tr>
+          {% endfor %}
+          </tbody></table>
+          {% else %}<p class="empty mt">No weekly class times yet.</p>{% endif %}
+        </section>
+        <section class="card">
+          <div class="card-head"><h3>Meetings</h3>{% if owner %}<a class="btn secondary small" href="{{ url_for('calendar.index') }}">{{ icon('calendar', 'sm') }} Schedule</a>{% endif %}</div>
+          {% if meetings %}
+          <table><tbody>
+            {% for m in meetings %}
+              <tr><td>{{ m.title }}<div class="small muted">{{ (m.start_time or m.scheduled_start).strftime('%a %d %b %Y, %H:%M') if (m.start_time or m.scheduled_start) else '' }}</div></td>
+                  <td><span class="badge {{ m.status }}">{{ m.status|title }}</span></td>
+                  <td class="num">{% if m.status == 'ended' %}{% if owner %}<a href="{{ url_for('insights.session_report', session_id=m.session_id) }}">Report</a>{% else %}Ended{% endif %}{% else %}<a href="{{ url_for('meetings.meet', session_id=m.session_id) }}">Open</a>{% endif %}</td></tr>
+            {% endfor %}
+          </tbody></table>
+          {% else %}<p class="empty">No meetings yet.</p>{% endif %}
+        </section>
+      </div>
+
+    {% elif tab == 'attendance' %}
+      <section class="card">
+        <div class="card-head"><h3>Attendance register</h3>
+          {% if owner and register.meetings %}<a class="btn secondary small" href="{{ url_for('teams.attendance_csv', team_id=t.team_id) }}">{{ icon('download', 'sm') }} Download CSV</a>{% endif %}</div>
+        <p class="small muted">P = present (≥ {{ config.ATTENDANCE_PRESENT_PCT|int }}% of the meeting) · L = partial · A = absent. ✓ = face verified. Hover a cell for the exact percentage.</p>
+        {% if register.meetings and register.rows %}
+        <div class="table-wrap"><table class="register">
+          <thead><tr><th>Roll No</th><th>Name</th>
+            {% for m in register.meetings %}<th class="num" title="{{ m.title }}">{{ m.start_time.strftime('%d %b') }}</th>{% endfor %}
+            <th class="num">Present</th><th class="num">Average</th></tr></thead>
+          <tbody>
+          {% for r in register.rows %}
+            <tr><td class="mono">{{ r.roll_no }}</td><td>{{ r.name }}</td>
+              {% for x in r.marks %}<td class="num"><span class="mark {{ x.status }}" title="{{ x.pct }}%">{{ {'present': 'P', 'partial': 'L', 'absent': 'A'}[x.status] }}{% if x.verified %}✓{% endif %}</span></td>{% endfor %}
+              <td class="num">{{ r.present }}/{{ register.meetings|length }}</td>
+              <td class="num"><strong>{{ r.avg }}%</strong></td></tr>
+          {% endfor %}
+          </tbody></table></div>
+        {% else %}<p class="empty">The register fills in after the first meeting ends.</p>{% endif %}
+      </section>
+
+    {% elif tab == 'settings' %}
+      <div class="grid two">
+        <section class="card">
+          <h3>Classroom details</h3>
+          <form method="post" action="{{ url_for('teams.settings', team_id=t.team_id) }}">
+            {{ csrf() }}
+            <div class="field"><label for="s-name">Name</label><input id="s-name" name="name" type="text" value="{{ t.name }}" maxlength="150" required></div>
+            <div class="field"><label for="s-desc">Description</label><textarea id="s-desc" name="description" maxlength="500">{{ t.description or '' }}</textarea></div>
+            <div class="field"><label class="check"><input type="checkbox" name="new_code"> Generate a new room ID (the old one stops working)</label></div>
+            <button class="btn" type="submit">Save</button>
+          </form>
+        </section>
+        <section class="card">
+          <h3>Delete classroom</h3>
+          <p class="muted">Deletes all channels, posts, files, meetings, attendance and alerts of this classroom.</p>
+          <form method="post" action="{{ url_for('teams.delete', team_id=t.team_id) }}" data-confirm="Delete {{ t.name }} and everything in it? This cannot be undone.">
+            {{ csrf() }}<button class="btn danger" type="submit">{{ icon('trash', 'sm') }} Delete classroom</button></form>
+        </section>
+      </div>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}
+{% block page_scripts %}<script src="{{ url_for('static', filename='js/team.js') }}"></script>{% endblock %}

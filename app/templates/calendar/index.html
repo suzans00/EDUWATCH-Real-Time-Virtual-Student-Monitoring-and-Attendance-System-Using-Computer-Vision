@@ -1,0 +1,47 @@
+{% extends 'app.html' %}
+{% from '_macros.html' import icon, csrf with context %}
+{% block title %}Calendar{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Calendar</h1><p>Weekly class times and meetings from all your classrooms.</p></div>
+  {% if owned %}<button class="btn" type="button" id="new-meeting-btn" aria-expanded="false" aria-controls="new-meeting">{{ icon('plus', 'sm') }} New meeting</button>{% endif %}
+</div>
+{% if owned %}
+<section class="card" id="new-meeting" hidden>
+  <h3>Schedule a meeting</h3>
+  <form class="inline-form" method="post" action="{{ url_for('meetings.schedule') }}">
+    {{ csrf() }}
+    <div class="field"><label for="m-team">Classroom</label><select id="m-team" name="team_id">{% for t in owned %}<option value="{{ t.team_id }}">{{ t.name }}</option>{% endfor %}</select></div>
+    <div class="field"><label for="m-title">Title</label><input id="m-title" name="title" type="text" maxlength="200" placeholder="Class title"></div>
+    <div class="field"><label for="m-date">Date</label><input id="m-date" name="date" type="date" value="{{ today.isoformat() }}" required></div>
+    <div class="field"><label for="m-start">Start</label><input id="m-start" name="start" type="time" required></div>
+    <div class="field"><label for="m-end">End</label><input id="m-end" name="end" type="time" required></div>
+    <button class="btn" type="submit">Schedule</button>
+  </form>
+</section>
+{% endif %}
+<div class="cal-head mt">
+  <a class="btn secondary small" href="{{ url_for('calendar.index') }}">Today</a>
+  <a class="btn subtle icon" href="{{ url_for('calendar.index', date=prev) }}" aria-label="Previous week">{{ icon('left') }}</a>
+  <a class="btn subtle icon" href="{{ url_for('calendar.index', date=next) }}" aria-label="Next week">{{ icon('right') }}</a>
+  <strong>{{ days[0].strftime('%d %b') }} – {{ days[-1].strftime('%d %b %Y') }}</strong>
+  <span class="spacer"></span>
+  <span class="legend"><span><i class="present"></i>Meeting</span><span>Striped = weekly class time</span></span>
+</div>
+<div class="cal-wrap" id="cal-wrap">
+  <div class="cal" id="cal">
+    <div class="corner"></div>
+    {% for d in days %}<div class="dayhead {% if d == today %}today{% endif %}">{{ d.strftime('%a') }}<strong>{{ d.day }}</strong></div>{% endfor %}
+    <div class="hours">{% for h in range(24) %}<div class="hour">{{ '%02d:00'|format(h) if h else '' }}</div>{% endfor %}</div>
+    {% for d in days %}
+      <div class="col {% if d == today %}today{% endif %}" data-day="{{ loop.index0 }}" {% if d == today %}data-today="1"{% endif %}>
+        {% for e in events if e.day == loop.index0 %}
+          <a class="cal-event {{ e.kind }} c-{{ e.color[1:] }}" href="{{ e.link }}" data-start="{{ e.start }}" data-end="{{ e.end }}"
+             title="{{ e.title }} {{ e.time }}"><strong>{{ e.title }}</strong>{{ e.time }}{% if e.team %} · {{ e.team }}{% endif %}{% if e.kind == 'live' %} · LIVE{% endif %}</a>
+        {% endfor %}
+      </div>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}
+{% block page_scripts %}<script src="{{ url_for('static', filename='js/calendar.js') }}"></script>{% endblock %}

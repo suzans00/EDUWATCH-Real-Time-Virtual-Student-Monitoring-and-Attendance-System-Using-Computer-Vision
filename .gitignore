@@ -1,0 +1,16 @@
+.env
+venv/
+tools/
+__pycache__/
+*.pyc
+.pytest_cache/
+dataset/*
+!dataset/.gitkeep
+models/trainer.yml
+reports/*
+!reports/.gitkeep
+uploads/
+certs/
+recordings/
+logs/
+backups/

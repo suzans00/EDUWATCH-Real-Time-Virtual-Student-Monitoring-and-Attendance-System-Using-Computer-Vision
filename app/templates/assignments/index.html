@@ -1,0 +1,39 @@
+{% extends 'app.html' %}
+{% from '_macros.html' import icon, csrf with context %}
+{% block title %}Assignments{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Assignments</h1><p>{{ 'Create work for your classrooms and grade submissions.' if current_user.role == 'instructor' else 'Work from all your classrooms. Hand in before the due date.' }}</p></div></div>
+{% if teams %}
+<section class="card">
+  <details>
+    <summary class="btn">{{ icon('plus', 'sm') }} New assignment</summary>
+    <form class="mt" method="post" enctype="multipart/form-data" action="{{ url_for('assignments.create') }}">
+      {{ csrf() }}
+      <div class="grid two">
+        <div class="field"><label for="a-team">Classroom</label><select id="a-team" name="team_id">{% for t in teams %}<option value="{{ t.team_id }}">{{ t.name }}</option>{% endfor %}</select></div>
+        <div class="field"><label for="a-title">Title</label><input id="a-title" name="title" type="text" maxlength="200" required></div>
+        <div class="field"><label for="a-due">Due</label><input id="a-due" name="due_at" type="datetime-local"></div>
+        <div class="field"><label for="a-points">Points (optional)</label><input id="a-points" name="points" type="number" min="0" max="1000"></div>
+      </div>
+      <div class="field"><label for="a-ins">Instructions</label><textarea id="a-ins" name="instructions" maxlength="10000"></textarea></div>
+      <div class="field"><label for="a-file">Attach a file (optional)</label><input id="a-file" name="file" type="file"></div>
+      <button class="btn" type="submit">Assign</button>
+    </form>
+  </details>
+</section>
+{% endif %}
+<section class="card mt">
+  {% if rows %}
+  <div class="table-wrap"><table>
+    <thead><tr><th>Assignment</th><th>Classroom</th><th>Due</th>{% if current_user.role == 'instructor' %}<th class="num">Handed in</th><th class="num">To grade</th>{% else %}<th>Status</th>{% endif %}</tr></thead>
+    <tbody>
+    {% for a in rows %}
+      <tr><td><a href="{{ url_for('assignments.view', assignment_id=a.assignment_id) }}">{{ a.title }}</a></td><td>{{ a.team_name }}</td>
+          <td>{% if a.due_at %}{{ a.due_at.strftime('%a %d %b, %H:%M') }}{% if a.due_at < now and not a.submitted_at and current_user.role == 'student' %} <span class="badge absent">Overdue</span>{% endif %}{% else %}—{% endif %}</td>
+          {% if current_user.role == 'instructor' %}<td class="num">{{ a.handed_in }}/{{ a.students }}</td><td class="num">{{ a.to_grade }}</td>
+          {% else %}<td>{% if a.grade is not none %}<span class="badge present">Graded {{ a.grade|round(1) }}{% if a.points %}/{{ a.points }}{% endif %}</span>{% elif a.submitted_at %}<span class="badge scheduled">Handed in</span>{% else %}<span class="badge">Assigned</span>{% endif %}</td>{% endif %}</tr>
+    {% endfor %}
+    </tbody></table></div>
+  {% else %}<p class="empty">No assignments yet.</p>{% endif %}
+</section>
+{% endblock %}

@@ -1,0 +1,3 @@
+-r requirements.txt
+pytest==8.4.2
+scikit-image>=0.22      # public-domain test face (skimage.data.astronaut) for vision tests

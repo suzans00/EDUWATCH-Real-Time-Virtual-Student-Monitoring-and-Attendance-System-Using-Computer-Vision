@@ -1,0 +1,77 @@
+# EDUWatch with Docker:   docker compose up -d --build
+# Then open http://localhost:5000 (this computer) or https://<this computer's IP>:5443 (other devices).
+# Settings come from .env (copy .env.example to .env and set SECRET_KEY and DB_PASSWORD first).
+services:
+  db:
+    image: mariadb:10.11
+    restart: unless-stopped
+    environment:
+      MARIADB_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-change-this-root-password}
+      MARIADB_DATABASE: eduwatch
+      MARIADB_USER: ${DB_USER:-eduwatch}
+      MARIADB_PASSWORD: ${DB_PASSWORD:-change-this-password}
+      TZ: ${TZ:-Asia/Kathmandu}
+    volumes:
+      - db_data:/var/lib/mysql
+      - ./database/eduwatch.sql:/docker-entrypoint-initdb.d/01-eduwatch.sql:ro
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  app:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      DB_HOST: db
+      DB_PORT: "3306"
+      DB_USER: ${DB_USER:-eduwatch}
+      DB_PASSWORD: ${DB_PASSWORD:-change-this-password}
+      DB_NAME: eduwatch
+      HOST: 0.0.0.0
+      TZ: ${TZ:-Asia/Kathmandu}
+    healthcheck:
+      # /health answers 200 only when the app is up and the database is reachable
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:5000/health', timeout=4).status == 200 else 1)"]
+      interval: 30s
+      timeout: 6s
+      retries: 3
+      start_period: 60s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+    ports:
+      - "${PORT:-5000}:5000"
+      - "${HTTPS_PORT:-5443}:5443"
+    volumes:
+      - uploads:/app/uploads
+      - recordings:/app/recordings
+      - reports:/app/reports
+      - dataset:/app/dataset
+      - logs:/app/logs
+      - backups:/app/backups
+      - certs:/app/certs
+
+volumes:
+  db_data:
+  uploads:
+  recordings:
+  reports:
+  dataset:
+  logs:
+  backups:
+  certs:

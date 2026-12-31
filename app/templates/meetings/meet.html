@@ -1,0 +1,44 @@
+{% extends 'base.html' %}
+{% block title %}{{ s.title }}{% endblock %}
+{% block body %}
+<main id="main">
+  <div id="meeting-root"
+       data-session-id="{{ s.session_id }}" data-title="{{ s.title }}" data-team="{{ s.team_name }}" data-team-id="{{ s.team_id }}"
+       data-code="{{ s.code }}" data-status="{{ s.status }}" data-mode="{{ mode }}"
+       data-role="{{ current_user.role }}" data-owner="{{ 1 if s.my_role == 'owner' else 0 }}"
+       data-user-id="{{ current_user.id }}" data-name="{{ current_user.name }}" data-color="{{ current_user.color }}"
+       data-face="{{ 1 if me and me.face_registered else 0 }}" data-calibrated="{{ 1 if me and me.calibrated else 0 }}"
+       data-fps="{{ fps }}" data-ice='{{ ice|tojson }}'
+       data-join-url="{{ public_url(url_for('main.join_link', code=s.code)) }}"
+       data-state="{{ url_for('meetings.state', session_id=s.session_id) }}"
+       data-start="{{ url_for('meetings.start', session_id=s.session_id) }}"
+       data-token="{{ url_for('meetings.token', session_id=s.session_id) }}"
+       data-dashboard="{{ url_for('meetings.dashboard', session_id=s.session_id) }}"
+       data-end="{{ url_for('meetings.end', session_id=s.session_id) }}"
+       data-ack-all="{{ url_for('meetings.ack_all', session_id=s.session_id) }}"
+       data-ack-base="{{ url_for('meetings.ack', alert_id=0)[:-5] }}"
+       data-back="{{ url_for('teams.team', team_id=s.team_id) }}"
+       data-face-url="{{ url_for('student.face') }}"
+       data-board-png="{{ url_for('meetings.board_png', session_id=s.session_id) }}"
+       data-upload="{{ url_for('meetings.meeting_upload', session_id=s.session_id) }}"
+       data-rec-start="{{ url_for('recordings.start', session_id=s.session_id) }}"
+       data-rec-current="{{ url_for('recordings.current', session_id=s.session_id) }}"
+       data-audio-seconds="{{ config.AUDIO_REPORT_SECONDS }}">
+    <div class="lobby"><p>Loading the meeting…</p></div>
+  </div>
+  <noscript><p class="flash error">Meetings need JavaScript.</p></noscript>
+</main>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='vendor/react.production.min.js') }}"></script>
+<script src="{{ url_for('static', filename='vendor/react-dom.production.min.js') }}"></script>
+<script src="{{ url_for('static', filename='vendor/htm.umd.js') }}"></script>
+<script src="{{ url_for('static', filename='vendor/socket.io.min.js') }}"></script>
+{% if mode == 'livekit' %}<script src="{{ url_for('static', filename='vendor/livekit-client.umd.js') }}"></script>{% endif %}
+<script src="{{ url_for('static', filename='js/common.js') }}"></script>
+<script src="{{ url_for('static', filename='js/relay.js') }}"></script>
+<script src="{{ url_for('static', filename='js/whiteboard.js') }}"></script>
+<script src="{{ url_for('static', filename='js/audiometer.js') }}"></script>
+<script src="{{ url_for('static', filename='js/recorder.js') }}"></script>
+<script src="{{ url_for('static', filename='js/meeting.js') }}"></script>
+{% endblock %}

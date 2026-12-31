@@ -1,0 +1,8 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "cleanUrls": true,
+  "redirects": [
+    { "source": "/", "destination": "https://eduwatch.example.com/", "permanent": false },
+    { "source": "/:path*", "destination": "https://eduwatch.example.com/:path*", "permanent": false }
+  ]
+}

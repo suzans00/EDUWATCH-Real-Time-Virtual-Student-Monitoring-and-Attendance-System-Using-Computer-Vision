@@ -1,0 +1,62 @@
+{% extends 'app.html' %}
+{% from '_macros.html' import icon, avatar with context %}
+{% block title %}Chat{% endblock %}
+{% block ws_class %}{{ 'has-detail' if c else 'no-detail' }}{% endblock %}
+{% block workspace %}
+<aside class="listpane" aria-label="Conversations">
+  <div class="head"><h2>Chat</h2><button class="btn subtle icon" type="button" id="new-chat" aria-label="New chat" aria-expanded="false" aria-controls="people-box">{{ icon('plus') }}</button></div>
+  <div class="scroll">
+    <div id="people-box" hidden>
+      <label class="sr-only" for="people-q">Find people</label>
+      <input id="people-q" type="search" placeholder="Type a name or roll number" autocomplete="off" data-api="{{ url_for('shell.people') }}">
+      <div class="people-results" id="people-results"></div>
+    </div>
+    {% for v in convs %}
+      <a class="listitem {% if v.unread %}unread{% endif %}" href="{{ url_for('chat.view', conversation_id=v.conversation_id) }}" data-conv="{{ v.conversation_id }}"
+         {% if c and c.conversation_id == v.conversation_id %}aria-current="page"{% endif %}>
+        {{ avatar(v.name, v.avatar_color, '', v.user_id) }}
+        <span class="grow"><span class="title">{{ v.name }}</span><span class="sub">{{ v.last_body or ('Instructor' if v.role == 'instructor' else 'Student') }}</span></span>
+        {% if v.unread %}<span class="count">{{ v.unread }}</span>{% endif %}
+      </a>
+    {% else %}
+      <p class="small muted">No chats yet. Press + to message someone from your classrooms.</p>
+    {% endfor %}
+  </div>
+</aside>
+<section class="detail">
+  {% if c %}
+    <div class="detail-head"><div class="row1">
+      <a class="btn subtle icon back" href="{{ url_for('chat.index', list=1) }}" aria-label="Back to chats">{{ icon('left') }}</a>
+      {{ avatar(c.other.name, c.other.avatar_color, '', c.other.user_id) }}
+      <div><h1>{{ c.other.name }}</h1><span class="small muted" id="presence-text" data-user="{{ c.other.user_id }}">{{ 'Instructor' if c.other.role == 'instructor' else 'Student · ' ~ (c.other.roll_no or '') }}</span></div>
+    </div></div>
+    <div class="messages" id="messages" data-conv="{{ c.conversation_id }}" data-me="{{ current_user.id }}"
+         data-send="{{ url_for('chat.send', conversation_id=c.conversation_id) }}" data-read="{{ url_for('chat.read', conversation_id=c.conversation_id) }}"
+         data-typing="{{ url_for('chat.typing', conversation_id=c.conversation_id) }}" aria-live="polite">
+      {% for m in messages %}
+        <div class="msg {% if m.sender_id == current_user.id %}mine{% endif %}" id="m-{{ m.message_id }}">
+          <div class="bubble">{% if m.file %}{% if m.file.image %}<a href="{{ m.file.url }}"><img class="chat-img" src="{{ m.file.preview }}" alt="{{ m.file.name }}" loading="lazy"></a>{% endif %}
+            <a class="file-link" href="{{ m.file.url }}">{{ icon('file', 'sm') }} {{ m.file.name }}</a>{% endif %}{% if m.body and not (m.file and m.body == '📎 File') %}<div>{{ m.body }}</div>{% endif %}</div>
+          <span class="time">{{ m.created_at.strftime('%d %b %H:%M') }}</span>
+        </div>
+      {% else %}
+        <div class="empty" id="no-msgs">Say hello to {{ c.other.name }}.</div>
+      {% endfor %}
+    </div>
+    <div class="typing" id="typing"></div>
+    <div class="chat-compose">
+      <span class="file-chip" id="chat-chip" hidden></span>
+      <form id="chat-form">
+        <label class="btn subtle icon attach" title="Attach a file or photo">{{ icon('attach') }}<span class="sr-only">Attach a file</span>
+          <input type="file" id="chat-file" class="file-input" data-chip="chat-chip"></label>
+        <label class="sr-only" for="chat-body">Message</label>
+        <textarea id="chat-body" placeholder="Type a message" maxlength="4000"></textarea>
+        <button class="btn icon" type="submit" aria-label="Send">{{ icon('send') }}</button>
+      </form>
+    </div>
+  {% else %}
+    <div class="page"><div class="empty">Pick a conversation or press + to start one.</div></div>
+  {% endif %}
+</section>
+{% endblock %}
+{% block page_scripts %}<script src="{{ url_for('static', filename='js/chat.js') }}"></script>{% endblock %}

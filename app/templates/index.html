@@ -1,0 +1,73 @@
+{% extends 'base.html' %}
+{% from '_macros.html' import icon with context %}
+{% block title %}Live classes with real-time attendance{% endblock %}
+{% block body %}
+<div class="landing">
+  <header>
+    <a class="brandline" href="{{ url_for('main.index') }}"><img src="{{ url_for('static', filename='img/logo.svg') }}" alt="">EDUWatch</a>
+    <nav>
+      <a class="btn glass" href="{{ url_for('auth.register', role='instructor') }}">For instructors</a>
+      <a class="btn white" href="{{ url_for('auth.login') }}">Sign in</a>
+    </nav>
+  </header>
+  <main id="main">
+    <section class="hero">
+      <div>
+        <div class="kicker">{{ icon('eye', 'sm') }} Computer-vision classroom</div>
+        <h1>Teach live from anywhere. <span>Know who's really there.</span></h1>
+        <p class="lead">EDUWatch is a complete online classroom — subject classrooms, channels, chat, assignments and HD video meetings — that recognises
+          every student's face, marks attendance on its own and shows whether each one is <strong>present</strong>, <strong>distracted</strong>,
+          <strong>sleeping</strong> or <strong>absent</strong>, every 3 seconds.</p>
+        <div class="actions">
+          <a class="btn white" href="{{ url_for('auth.register', role='student') }}">Join as a student</a>
+          <a class="btn glass" href="{{ url_for('auth.register', role='instructor') }}">Start teaching</a>
+        </div>
+        <div class="chips"><span>Phone · Tablet · Laptop</span><span>Join from home</span><span>Face-verified attendance</span><span>CSV &amp; PDF reports</span></div>
+      </div>
+      <div class="stage3d" id="hero3d" data-logo="{{ url_for('static', filename='img/logo.svg') }}">
+        <div class="fallback"><img src="{{ url_for('static', filename='img/logo.svg') }}" alt="EDUWatch logo: an eye whose pupil is a graduation cap"></div>
+      </div>
+    </section>
+
+    <section class="band">
+      <div class="inner">
+        <h2>Everything a class needs, in one place</h2>
+        <p class="center">Familiar workspace layout: an app bar on the left, classrooms and channels in the middle, and meetings that open full screen.</p>
+        <div class="features">
+          <div class="feature"><div class="fi">{{ icon('video', 'lg') }}</div><h3>Meetings for the whole class</h3><p>Gallery view, screen sharing, raise hand, reactions, in-meeting chat and a participant list — on any device.</p></div>
+          <div class="feature"><div class="fi">{{ icon('face', 'lg') }}</div><h3>Face-verified attendance</h3><p>Deep face recognition (SFace) checks that the right student is on camera; attendance % is worked out automatically.</p></div>
+          <div class="feature"><div class="fi">{{ icon('eye', 'lg') }}</div><h3>Live engagement monitoring</h3><p>Eye closure, head pose, gaze and phone detection give each student a status and attention score for the instructor.</p></div>
+          <div class="feature"><div class="fi">{{ icon('teams', 'lg') }}</div><h3>Classrooms &amp; channels</h3><p>One classroom per subject with posts, replies, files and a unique room ID students use to join.</p></div>
+          <div class="feature"><div class="fi">{{ icon('assign', 'lg') }}</div><h3>Assignments</h3><p>Post work with due dates, collect submissions with files, and grade with feedback.</p></div>
+          <div class="feature"><div class="fi">{{ icon('calendar', 'lg') }}</div><h3>Calendar &amp; activity</h3><p>Weekly class schedule, scheduled meetings and a live activity feed with notifications.</p></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="band alt">
+      <div class="inner">
+        <h2>How monitoring works</h2>
+        <p class="center">Each student's browser sends two small frames per second. The server analyses them and updates the instructor every 3 seconds.</p>
+        <ol class="pipeline">
+          <li><strong>Webcam capture</strong><span>WebRTC video; frames resized and normalised</span></li>
+          <li><strong>Face detection</strong><span>YuNet CNN (Haar Cascade fallback)</span></li>
+          <li><strong>Face recognition</strong><span>SFace embeddings, LBPH baseline (trainer.yml)</span></li>
+          <li><strong>Behaviour analysis</strong><span>MediaPipe Face Mesh: EAR, yawning, head pose, gaze; YOLOv8 phones</span></li>
+          <li><strong>Dashboard &amp; reports</strong><span>Status, alerts and attendance stored in MySQL</span></li>
+        </ol>
+        <div class="states mt">
+          <div class="state present"><h3>Present</h3><p>Face visible, eyes open, looking at the screen.</p></div>
+          <div class="state distracted"><h3>Distracted</h3><p>Head or eyes turned away, face drifted over 25% off-centre, or a phone in view.</p></div>
+          <div class="state sleeping"><h3>Sleeping</h3><p>Eyes closed for most of the window, measured against the student's own open-eye level.</p></div>
+          <div class="state absent"><h3>Absent</h3><p>No face in front of the camera.</p></div>
+        </div>
+      </div>
+    </section>
+  </main>
+  <footer><div class="inner"><span>EDUWatch — Real-Time Virtual Student Monitoring and Attendance System Using Computer Vision</span><span>Flask · Socket.IO · WebRTC · OpenCV · MediaPipe · MySQL</span></div></footer>
+</div>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='vendor/three.min.js') }}"></script>
+<script src="{{ url_for('static', filename='js/hero3d.js') }}"></script>
+{% endblock %}

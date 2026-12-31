@@ -1,0 +1,62 @@
+{% extends 'base.html' %}
+{% from '_macros.html' import icon, avatar, flashes, csrf with context %}
+{% block body %}
+{% set ep = request.endpoint or '' %}
+{% set is_inst = current_user.role == 'instructor' %}
+<div class="app" id="app" data-user-id="{{ current_user.id }}" data-role="{{ current_user.role }}">
+  <header class="topbar">
+    <a class="brand" href="{{ url_for('shell.activity') }}" aria-label="EDUWatch home"><img src="{{ url_for('static', filename='img/logo.svg') }}" alt=""></a>
+    <span class="appname">EDUWatch</span>
+    <form class="search" role="search" method="get" action="{{ url_for('shell.search') }}">
+      {{ icon('search', 'sm') }}
+      <label class="sr-only" for="q">Search</label>
+      <input id="q" name="q" type="search" placeholder="Search classrooms, people and posts" value="{{ request.args.get('q', '') if ep == 'shell.search' else '' }}" autocomplete="off">
+    </form>
+    <div class="right">
+      <a class="btn glass small invite-btn" href="{{ url_for('main.share') }}">{{ icon('link', 'sm') }}<span class="hide-sm"> Invite</span></a>
+      <button class="me-btn" id="me-btn" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="me-menu" aria-label="Account menu for {{ current_user.name }}">
+        {{ avatar(current_user.name, current_user.color) }}
+      </button>
+      <div class="menu" id="me-menu" hidden>
+        <div class="who">{{ avatar(current_user.name, current_user.color, 'lg') }}<div><strong>{{ current_user.name }}</strong><small>{{ 'Instructor' if is_inst else 'Student' }}</small></div></div>
+        <a href="{{ url_for('main.share') }}">{{ icon('link') }} Invite people / addresses</a>
+        {% if not is_inst %}<a href="{{ url_for('student.face') }}">{{ icon('face') }} Face registration</a>{% endif %}
+        <form method="post" action="{{ url_for('auth.logout') }}">{{ csrf() }}<button type="submit">{{ icon('logout') }} Sign out</button></form>
+      </div>
+    </div>
+  </header>
+
+  <nav class="rail" aria-label="Apps">
+    <a href="{{ url_for('shell.activity') }}" {% if ep == 'shell.activity' %}aria-current="page"{% endif %}>
+      {{ icon('activity', 'lg') }}<span>Activity</span><span class="count" id="badge-activity" {% if not unread_activity %}hidden{% endif %}>{{ unread_activity }}</span></a>
+    <a href="{{ url_for('chat.index') }}" {% if ep.startswith('chat.') %}aria-current="page"{% endif %}>
+      {{ icon('chat', 'lg') }}<span>Chat</span><span class="count" id="badge-chat" {% if not unread_chats %}hidden{% endif %}>{{ unread_chats }}</span></a>
+    <a href="{{ url_for('teams.index') }}" {% if ep.startswith('teams.') %}aria-current="page"{% endif %}>{{ icon('teams', 'lg') }}<span>Classrooms</span></a>
+    <a href="{{ url_for('calendar.index') }}" {% if ep.startswith('calendar.') %}aria-current="page"{% endif %}>{{ icon('calendar', 'lg') }}<span>Calendar</span></a>
+    <a href="{{ url_for('assignments.index') }}" {% if ep.startswith('assignments.') %}aria-current="page"{% endif %}>{{ icon('assign', 'lg') }}<span>Assignments</span></a>
+    {% if is_inst %}
+      <a href="{{ url_for('insights.index') }}" {% if ep.startswith('insights.') or ep.startswith('activity.') %}aria-current="page"{% endif %}>{{ icon('insights', 'lg') }}<span>Insights</span></a>
+      <a href="{{ url_for('recordings.index') }}" {% if ep.startswith('recordings.') %}aria-current="page"{% endif %}>{{ icon('record', 'lg') }}<span>Recordings</span></a>
+      <a href="{{ url_for('control.index') }}" {% if ep.startswith('control.') %}aria-current="page"{% endif %}>{{ icon('sliders', 'lg') }}<span>Control</span></a>
+    {% else %}
+      <a href="{{ url_for('student.face') }}" {% if ep.startswith('student.') %}aria-current="page"{% endif %}>{{ icon('face', 'lg') }}<span>My face</span></a>
+      <a href="{{ url_for('recordings.index') }}" {% if ep.startswith('recordings.') %}aria-current="page"{% endif %}>{{ icon('record', 'lg') }}<span>Recordings</span></a>
+    {% endif %}
+    <span class="sep"></span>
+  </nav>
+
+  <div class="workspace {% block ws_class %}{% endblock %}" id="main">
+    {% block workspace %}
+      <div class="page">
+        {{ flashes() }}
+        {% block content %}{% endblock %}
+      </div>
+    {% endblock %}
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='vendor/socket.io.min.js') }}"></script>
+<script src="{{ url_for('static', filename='js/common.js') }}"></script>
+{% block page_scripts %}{% endblock %}
+{% endblock %}

@@ -1,0 +1,47 @@
+{% extends 'base.html' %}
+{% from '_macros.html' import flashes, csrf with context %}
+{% block title %}Sign in{% endblock %}
+{% block body %}
+<main id="main" class="auth">
+  <div class="bg3d" id="bg3d" aria-hidden="true"></div>
+  <div class="auth-card">
+    <a class="logo" href="{{ url_for('main.index') }}"><img src="{{ url_for('static', filename='img/logo.svg') }}" alt="">EDUWatch</a>
+    {% set who = request.args.get('role') %}
+    <h1>{{ 'Teacher sign in' if who == 'instructor' else 'Student sign in' if who == 'student' else 'Sign in' }}</h1>
+    <p class="sub">{% if who == 'instructor' %}Sign in with the email you used to create your teacher account.
+      {% elif who == 'student' %}Sign in with your roll number (or email) and password.
+      {% else %}Use the account your instructor or college gave you.{% endif %}</p>
+    {{ flashes() }}
+    {% if error %}<div class="flash error" role="alert">{{ error }}</div>{% endif %}
+    <form method="post" action="{{ url_for('auth.login', next=request.args.get('next'), role=who) }}" novalidate>
+      {{ csrf() }}
+      <div class="field">
+        <label for="identifier">{{ 'Email' if who == 'instructor' else 'Roll number or email' if who == 'student' else 'Email or roll number' }}</label>
+        <input id="identifier" name="identifier" type="text" value="{{ identifier }}" autocomplete="username" autocapitalize="off" spellcheck="false" required autofocus>
+      </div>
+      <div class="field">
+        <label for="password">Password</label>
+        <div class="pw-wrap">
+          <input id="password" name="password" type="password" autocomplete="current-password" required>
+          <button class="btn subtle small" type="button" data-toggle-pw="password" aria-label="Show password">Show</button>
+        </div>
+      </div>
+      <div class="field"><label class="check"><input type="checkbox" name="remember"> Keep me signed in</label></div>
+      <button class="btn block" type="submit">Sign in</button>
+    </form>
+    {% if who in ('instructor', 'student') %}
+    <p class="auth-alt">No account yet? <a href="{{ url_for('auth.register', role=who) }}">Create a {{ 'teacher' if who == 'instructor' else 'student' }} account</a></p>
+    <p class="auth-alt small"><a href="{{ url_for('main.index') }}">← Back</a> · {{ 'Are you a student?' if who == 'instructor' else 'Are you a teacher?' }}
+      <a href="{{ url_for('auth.login', role='student' if who == 'instructor' else 'instructor', next=request.args.get('next')) }}">Sign in here</a></p>
+    {% else %}
+    <p class="auth-alt">New to EDUWatch? <a href="{{ url_for('auth.register', role='student') }}">Create a student account</a> ·
+      <a href="{{ url_for('auth.register', role='instructor') }}">instructor account</a></p>
+    {% endif %}
+  </div>
+</main>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/common.js') }}"></script>
+<script src="{{ url_for('static', filename='vendor/three.min.js') }}"></script>
+<script src="{{ url_for('static', filename='js/hero3d.js') }}"></script>
+{% endblock %}

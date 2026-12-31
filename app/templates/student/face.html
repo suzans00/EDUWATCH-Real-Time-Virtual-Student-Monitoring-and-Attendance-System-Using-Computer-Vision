@@ -1,0 +1,32 @@
+{% extends 'app.html' %}
+{% from '_macros.html' import icon, csrf with context %}
+{% block title %}Face registration{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Face registration</h1><p>EDUWatch takes about 30 photos to recognise you in class and to learn how your eyes and head look when you're paying attention.</p></div></div>
+<div class="capture">
+  <div>
+    <div class="cam-frame"><video id="cam" autoplay playsinline muted></video><div class="guide" aria-hidden="true"></div><div class="prompt" id="prompt">Allow camera access to begin.</div></div>
+    <div class="progress mt-s" aria-hidden="true"><span id="bar"></span></div>
+  </div>
+  <section class="card" id="face-panel" data-api="{{ url_for('student.api_face') }}" data-home="{{ url_for('teams.index') }}">
+    <h2>Status: {% if me.face_registered %}<span class="badge present">Registered</span>{% if me.ear_baseline %} <span class="badge present">Calibrated</span>{% endif %}{% else %}<span class="badge absent">Not registered</span>{% endif %}</h2>
+    {% if me.face_registered and me.face_registered_at %}<p class="small muted">Last updated {{ me.face_registered_at.strftime('%d %b %Y, %H:%M') }} · {{ me.embedding_count }} face prints.</p>{% endif %}
+    <ol class="steps">
+      <li>Sit where you normally sit for class, in good even light.</li>
+      <li>Keep only your face in view and look at the screen.</li>
+      <li>Press <strong>Start</strong> and follow the prompts: look straight, then slightly left, right, up and down. Keep your eyes open.</li>
+    </ol>
+    <p id="msg" class="small" role="status" aria-live="polite"></p>
+    <div class="row">
+      <button class="btn" id="capture" type="button" disabled>{{ 'Register again' if me.face_registered else 'Start' }}</button>
+      {% if me.face_registered %}<a class="btn secondary" href="{{ url_for('teams.index') }}">Done</a>{% endif %}
+    </div>
+    {% if me.face_registered %}
+    <form class="mt" method="post" action="{{ url_for('student.delete_face') }}" data-confirm="Delete your face data? Attendance will no longer be face-verified.">
+      {{ csrf() }}<button class="btn link" type="submit">Delete my face data</button></form>
+    {% endif %}
+    <p class="small muted mt">Photos and face prints are stored only on this EDUWatch server and used only for attendance and monitoring in your classes.</p>
+  </section>
+</div>
+{% endblock %}
+{% block page_scripts %}<script src="{{ url_for('static', filename='js/face.js') }}"></script>{% endblock %}

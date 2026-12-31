@@ -1,0 +1,45 @@
+{% extends 'base.html' %}
+{% from '_macros.html' import flashes, csrf with context %}
+{% block title %}Create {{ role }} account{% endblock %}
+{% macro field(name, label, type='text', auto='', hint='') %}
+  <div class="field">
+    <label for="{{ name }}">{{ label }}</label>
+    <input id="{{ name }}" name="{{ name }}" type="{{ type }}" {% if type != 'password' %}value="{{ form.get(name, '') }}"{% endif %}
+           {% if auto %}autocomplete="{{ auto }}"{% endif %} {% if errors.get(name) %}aria-invalid="true" aria-describedby="{{ name }}-err"{% endif %}>
+    {% if hint %}<div class="hint">{{ hint }}</div>{% endif %}
+    {% if errors.get(name) %}<div class="err" id="{{ name }}-err">{{ errors[name] }}</div>{% endif %}
+  </div>
+{% endmacro %}
+{% block body %}
+<main id="main" class="auth">
+  <div class="bg3d" id="bg3d" aria-hidden="true"></div>
+  <div class="auth-card">
+    <a class="logo" href="{{ url_for('main.index') }}"><img src="{{ url_for('static', filename='img/logo.svg') }}" alt="">EDUWatch</a>
+    <h1>Create your account</h1>
+    <p class="sub">{{ 'For teachers who run live classes.' if role == 'instructor' else 'For students who join live classes.' }}</p>
+    <nav class="seg" aria-label="Account type">
+      <a href="{{ url_for('auth.register', role='student') }}" {% if role == 'student' %}aria-current="page"{% endif %}>Student</a>
+      <a href="{{ url_for('auth.register', role='instructor') }}" {% if role == 'instructor' %}aria-current="page"{% endif %}>Instructor</a>
+    </nav>
+    {{ flashes() }}
+    <form method="post" action="{{ url_for('auth.register', role=role) }}" novalidate>
+      {{ csrf() }}
+      <input type="hidden" name="role" value="{{ role }}">
+      {{ field('name', 'Full name', auto='name') }}
+      {% if role == 'student' %}{{ field('roll_no', 'Roll number', auto='off', hint='Your college roll number. Your instructor can add you with it.') }}{% endif %}
+      {{ field('email', 'Email', 'email', 'email') }}
+      {% if role == 'instructor' %}{{ field('department', 'Department (optional)', auto='organization') }}{% endif %}
+      {{ field('password', 'Password', 'password', 'new-password', 'At least 8 characters with a letter and a number.') }}
+      {{ field('confirm', 'Confirm password', 'password', 'new-password') }}
+      <button class="btn block" type="submit">Create account</button>
+    </form>
+    <p class="auth-alt">Already have an account? <a href="{{ url_for('auth.login', role=role) }}">Sign in</a></p>
+    <p class="auth-alt small"><a href="{{ url_for('main.index') }}">← Back</a></p>
+  </div>
+</main>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/common.js') }}"></script>
+<script src="{{ url_for('static', filename='vendor/three.min.js') }}"></script>
+<script src="{{ url_for('static', filename='js/hero3d.js') }}"></script>
+{% endblock %}

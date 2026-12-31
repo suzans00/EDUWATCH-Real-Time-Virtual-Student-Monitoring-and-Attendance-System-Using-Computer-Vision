@@ -1,0 +1,58 @@
+{% extends 'app.html' %}
+{% from '_macros.html' import icon with context %}
+{% block title %}Invite people{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Invite people to EDUWatch</h1>
+  <p>Students open one of these addresses on their phone or laptop. No other app or service is needed.</p></div></div>
+
+{% if using_localhost %}
+<div class="flash info">You opened EDUWatch as <strong>localhost</strong>, which only works on this computer. Share one of the addresses below instead.</div>
+{% endif %}
+{% if not https %}
+<div class="flash error">HTTPS is turned off (<code>HTTPS_ENABLED=false</code>), so cameras will only work on this computer.</div>
+{% endif %}
+
+<div class="grid two">
+  {% for u in urls %}
+  <section class="card share-card">
+    <div class="card-head"><h3>{% if public and loop.first %}{{ icon('link', 'sm') }} From anywhere (internet){% else %}{{ icon('teams', 'sm') }} Same Wi-Fi / college network{% endif %}</h3>
+      <button class="btn secondary small" type="button" data-copy="{{ u }}">{{ icon('link', 'sm') }} Copy</button></div>
+    <p class="share-url mono">{{ u }}</p>
+    <img class="qr" src="{{ url_for('main.qr', u=u) }}" alt="QR code for {{ u }}" width="180" height="180">
+    <p class="small muted">Scan with a phone camera to open EDUWatch.</p>
+  </section>
+  {% else %}
+  <section class="card"><p class="empty">No network address found. Connect this computer to Wi-Fi or Ethernet and restart EDUWatch.</p></section>
+  {% endfor %}
+</div>
+
+<section class="card mt">
+  <h2>First visit: the certificate warning</h2>
+  <p>EDUWatch makes its own security certificate, so each browser asks once. This is expected for a self-hosted server:</p>
+  <ul class="steps">
+    <li><strong>Chrome / Edge (laptop or Android):</strong> “Your connection isn't private” → <em>Advanced</em> → <em>Continue to … (unsafe)</em>.</li>
+    <li><strong>iPhone / iPad (Safari):</strong> “This connection is not private” → <em>Show Details</em> → <em>visit this website</em> → <em>Visit Website</em>.</li>
+    <li><strong>Firefox:</strong> <em>Advanced…</em> → <em>Accept the Risk and Continue</em>.</li>
+  </ul>
+  <p class="small muted">The connection is still encrypted. The warning only means the certificate was not issued by a public authority. If you own a domain name, set <code>CERT_FILE</code> and <code>KEY_FILE</code> in <code>.env</code> to use a real certificate and the warning disappears.</p>
+</section>
+
+<div class="grid two mt">
+  <section class="card">
+    <h2>Students at home (internet)</h2>
+    <ol class="steps">
+      <li>Run <strong>allow-firewall.bat</strong> once (right-click → <em>Run as administrator</em>) so Windows lets other devices connect to port {{ https_port }}.</li>
+      <li>Open your Wi-Fi router's settings (usually <code>http://192.168.0.1</code> or <code>http://192.168.1.1</code>, password on the router sticker).</li>
+      <li>Find <em>Port Forwarding</em> / <em>Virtual Server</em> / <em>NAT</em>. Add a rule: external port <strong>{{ https_port }}</strong> (TCP) → internal IP <strong>{{ lan_ips[0] if lan_ips else 'this computer' }}</strong>, internal port <strong>{{ https_port }}</strong>.</li>
+      <li>In the router's status page, note the <em>WAN / Internet IP address</em>. Put it in <code>.env</code> as <code>PUBLIC_URL=https://&lt;that-IP&gt;:{{ https_port }}</code> and restart EDUWatch. The internet address then appears at the top of this page, with a QR code.</li>
+      <li>Ask your internet provider for a <strong>public IP</strong> if the WAN IP starts with 100.64–100.127, 10., 172.16–31. or 192.168. (that means you share an address and forwarding cannot work).</li>
+      <li>Keep this computer on and awake during class. A fixed (static) IP from your provider keeps the address the same every day.</li>
+    </ol>
+  </section>
+  <section class="card">
+    <h2>How video reaches every house</h2>
+    <p>EDUWatch first tries a direct video connection between browsers (best quality). When a home router or mobile network blocks that, EDUWatch <strong>relays the video and audio itself</strong> through this same address, automatically — no extra app or account.</p>
+    <p class="small muted">Relayed video uses this computer's internet upload: about 0.5 Mbps per relayed student and 0.6 Mbps for each student watching you. A 30-student class with everyone relayed needs roughly 20–30 Mbps upload. Fibre plans in most cities are enough; on slower connections lower <code>RELAY_QUALITY</code> in <code>.env</code>.</p>
+  </section>
+</div>
+{% endblock %}

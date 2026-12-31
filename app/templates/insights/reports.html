@@ -1,0 +1,38 @@
+{% extends 'app.html' %}
+{% from '_macros.html' import icon with context %}
+{% block title %}PDF reports{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>PDF reports</h1>
+  <p>Professional reports from the database, filtered by class, student, teacher and dates. Each has a header, footer, generation time, tables and charts.</p></div>
+  <a class="btn secondary" href="{{ url_for('insights.index') }}">{{ icon('left', 'sm') }} Insights</a></div>
+<form method="get" class="inline-form card" id="report-filter">
+  <div class="field"><label for="r-team">Class</label>
+    <select id="r-team" name="team" data-autosubmit>{% for t in teams %}<option value="{{ t.team_id }}" {% if t.team_id == team_id %}selected{% endif %}>{{ t.name }}</option>{% endfor %}</select></div>
+  <div class="field"><label for="r-from">From</label><input id="r-from" name="from" type="date" value="{{ d_from }}"></div>
+  <div class="field"><label for="r-to">To</label><input id="r-to" name="to" type="date" value="{{ d_to }}"></div>
+  <button class="btn secondary" type="submit">Apply</button>
+</form>
+<div class="grid three mt">
+  <form method="get" class="card">
+    <h2>{{ icon('teams') }} Classroom report</h2>
+    <p class="muted small">Meetings, student activity matrix, daily heatmap, distraction matrix, audio analysis, baseline vs actual, recordings.</p>
+    <input type="hidden" name="kind" value="classroom"><input type="hidden" name="team" value="{{ team_id or '' }}">
+    <input type="hidden" name="from" value="{{ d_from }}"><input type="hidden" name="to" value="{{ d_to }}">
+    <button class="btn" type="submit" {% if not team_id %}disabled{% endif %}>{{ icon('download', 'sm') }} Download PDF</button>
+  </form>
+  <form method="get" class="card">
+    <h2>{{ icon('people') }} Student report</h2>
+    <div class="field"><label for="r-student">Student</label>
+      <select id="r-student" name="student">{% for s in students %}<option value="{{ s.user_id }}">{{ s.roll_no }} — {{ s.name }}</option>{% endfor %}</select></div>
+    <input type="hidden" name="kind" value="student"><input type="hidden" name="team" value="{{ team_id or '' }}">
+    <input type="hidden" name="from" value="{{ d_from }}"><input type="hidden" name="to" value="{{ d_to }}">
+    <button class="btn" type="submit" {% if not students %}disabled{% endif %}>{{ icon('download', 'sm') }} Download PDF</button>
+  </form>
+  <form method="get" class="card">
+    <h2>{{ icon('insights') }} Teacher report</h2>
+    <p class="muted small">All your classes and meetings: attendance, attention, speaking time, room camera use, recordings.</p>
+    <input type="hidden" name="kind" value="teacher"><input type="hidden" name="from" value="{{ d_from }}"><input type="hidden" name="to" value="{{ d_to }}">
+    <button class="btn" type="submit">{{ icon('download', 'sm') }} Download PDF</button>
+  </form>
+</div>
+{% endblock %}

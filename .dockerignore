@@ -1,0 +1,17 @@
+venv
+.venv
+.env
+.git
+__pycache__
+*.pyc
+.pytest_cache
+tools
+certs
+uploads
+recordings
+reports
+logs
+backups
+dataset/*
+models/trainer.yml
+tests/__pycache__

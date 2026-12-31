@@ -1,0 +1,10 @@
+{
+  "name": "EDUWatch",
+  "short_name": "EDUWatch",
+  "description": "Live classes with real-time attendance and engagement monitoring",
+  "start_url": "/activity",
+  "display": "standalone",
+  "background_color": "#0f2c59",
+  "theme_color": "#0f2c59",
+  "icons": [{ "src": "/static/img/logo.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

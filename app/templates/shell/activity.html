@@ -1,0 +1,53 @@
+{% extends 'app.html' %}
+{% from '_macros.html' import icon, avatar with context %}
+{% block title %}Activity{% endblock %}
+{% block content %}
+{% set kicons = {'post': 'chat', 'reply': 'reply', 'meeting': 'video', 'assignment': 'assign', 'grade': 'check', 'submission': 'check', 'team': 'teams', 'file': 'file'} %}
+<div class="page-head">
+  <div><h1>Activity</h1><p>Mentions, replies, meetings, assignments and grades from your classrooms.</p></div>
+  <button class="btn secondary small" type="button" id="mark-all" {% if not unread_activity %}disabled{% endif %}>{{ icon('check', 'sm') }} Mark all as read</button>
+</div>
+<div class="activity-layout">
+  <section aria-label="Notifications">
+    {% if items %}
+      <div class="feed" id="feed">
+        {% for n in items %}
+          <a class="feed-item {% if not n.is_read %}unread{% endif %}" href="{{ n.link or '#' }}" data-nid="{{ n.notification_id }}">
+            {% if n.actor_name %}{{ avatar(n.actor_name, n.actor_color) }}{% else %}<span class="k {{ n.kind }}">{{ icon(kicons.get(n.kind, 'activity'), 'sm') }}</span>{% endif %}
+            <span class="grow"><strong>{{ n.title }}</strong>{% if n.body %}<span class="small muted"><br>{{ n.body }}</span>{% endif %}</span>
+            <span class="when">{{ n.created_at|ago }}</span>
+          </a>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="empty">You're all caught up. New posts, meetings and grades will show here.</div>
+    {% endif %}
+  </section>
+  <aside class="stack">
+    <section class="card">
+      <div class="card-head"><h3>Meetings</h3><a href="{{ url_for('calendar.index') }}" class="small">Calendar</a></div>
+      {% for m in upcoming %}
+        <div class="meeting-card {% if m.status == 'live' %}live{% endif %}">
+          <span class="icon">{{ icon('video') }}</span>
+          <span class="grow"><strong>{{ m.title }}</strong><br><span class="small muted">{{ m.team_name }} ·
+            {% if m.status == 'live' %}<span class="badge live"><span class="pulse"></span> Live</span>{% else %}{{ m.scheduled_start.strftime('%a %d %b, %H:%M') }}{% endif %}</span></span>
+          <a class="btn small {% if m.status == 'live' %}join{% else %}secondary{% endif %}" href="{{ url_for('meetings.meet', session_id=m.session_id) }}">{{ 'Join' if m.status == 'live' else 'Open' }}</a>
+        </div>
+      {% else %}
+        <p class="muted small">No live or upcoming meetings.</p>
+      {% endfor %}
+    </section>
+    {% if current_user.role == 'student' %}
+    <section class="card">
+      <h3>Join a classroom</h3>
+      <form class="inline-form" method="post" action="{{ url_for('teams.join') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <div class="field"><label class="sr-only" for="code">Room ID</label><input id="code" name="code" type="text" placeholder="EW-XXXXX" maxlength="16" autocomplete="off" required></div>
+        <button class="btn" type="submit">Join</button>
+      </form>
+    </section>
+    {% endif %}
+  </aside>
+</div>
+{% endblock %}
+{% block page_scripts %}<script src="{{ url_for('static', filename='js/activity.js') }}"></script>{% endblock %}

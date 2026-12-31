@@ -1,0 +1,17 @@
+# EDUWatch — Python 3.11 (MediaPipe 0.10.18 supports Python 3.9–3.12; use 3.11)
+Flask==3.1.2
+Flask-SocketIO==5.5.1
+simple-websocket==1.1.0
+PyMySQL==1.1.2
+cryptography==46.0.3          # needed by PyMySQL for MySQL 8 logins (harmless with XAMPP/MariaDB)
+python-dotenv==1.2.1
+# Computer vision (report §5.3.3). mediapipe pulls in opencv-contrib-python,
+# which contains the LBPH face recogniser (cv2.face).
+mediapipe==0.10.18
+opencv-contrib-python==4.10.0.84
+numpy>=1.26,<2
+# Reports (report §5.3.5)
+pandas==2.3.3
+fpdf2==2.8.5
+qrcode==8.0                   # QR codes on the Invite page (pure Python)
+imageio-ffmpeg==0.8.2        # includes FFmpeg, so saved recordings get their length and can be seeked

@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="EDUWatch logo">
+  <title>EDUWatch</title>
+  <!-- almond eye -->
+  <path d="M4 32C14.5 15 49.5 15 60 32C49.5 49 14.5 49 4 32Z" fill="#ffffff" stroke="#0f2c59" stroke-width="4" stroke-linejoin="round"/>
+  <!-- iris -->
+  <circle cx="32" cy="32" r="13.5" fill="#1d5fbf"/>
+  <!-- mortarboard pupil -->
+  <path d="M25 31.2v4.6c0 2.6 14 2.6 14 0v-4.6l-7 3.1z" fill="#ffffff"/>
+  <path d="M32 22.6L44.5 28.3L32 34L19.5 28.3Z" fill="#ffffff"/>
+  <!-- tassel -->
+  <path d="M32 28.3L41.6 30.2V36.6" fill="none" stroke="#d7263d" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="41.6" cy="37.6" r="1.7" fill="#d7263d"/>
+</svg>

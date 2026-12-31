@@ -1,0 +1,9 @@
+{% extends 'base.html' %}
+{% block title %}Error {{ code }}{% endblock %}
+{% block body %}
+<main id="main" class="error-page">
+  <div class="code">{{ code }}</div>
+  <p class="muted">{{ message }}</p>
+  <a class="btn" href="{{ url_for('main.index') }}">Go to EDUWatch</a>
+</main>
+{% endblock %}

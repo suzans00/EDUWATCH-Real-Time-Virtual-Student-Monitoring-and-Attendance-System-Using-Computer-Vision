@@ -1,0 +1,47 @@
+{% extends 'app.html' %}
+{% from '_macros.html' import icon, team_tile, csrf with context %}
+{% block title %}Classrooms{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Classrooms</h1><p>{{ 'One classroom per subject. Students join with its room ID.' if current_user.role == 'instructor' else 'Your classes. Join a new one with the room ID from your instructor.' }}</p></div>
+</div>
+<div class="grid two">
+  {% if current_user.role == 'instructor' %}
+  <section class="card">
+    <h2>Create a classroom</h2>
+    <form method="post" action="{{ url_for('teams.create') }}">
+      {{ csrf() }}
+      <div class="field"><label for="name">Classroom / subject name</label><input id="name" name="name" type="text" maxlength="150" required placeholder="e.g. Computer Vision — Section A"></div>
+      <div class="field"><label for="description">Description (optional)</label><textarea id="description" name="description" maxlength="500"></textarea></div>
+      <button class="btn" type="submit">{{ icon('plus', 'sm') }} Create classroom</button>
+    </form>
+  </section>
+  {% else %}
+  <section class="card">
+    <h2>Join a classroom with a room ID</h2>
+    <form class="inline-form" method="post" action="{{ url_for('teams.join') }}">
+      {{ csrf() }}
+      <div class="field"><label for="code">Room ID</label><input id="code" name="code" type="text" placeholder="EW-XXXXX" maxlength="16" autocomplete="off" required></div>
+      <button class="btn" type="submit">Join classroom</button>
+    </form>
+    <p class="small muted mt">Your instructor can also add you using your roll number.</p>
+  </section>
+  {% endif %}
+</div>
+<h2 class="mt">Your classrooms</h2>
+{% if teams %}
+<div class="team-grid">
+  {% for t in teams %}
+    <a class="team-card" href="{{ url_for('teams.team', team_id=t.team_id) }}">
+      {% if t.live_session %}<span class="badge live live-flag"><span class="pulse"></span> Live</span>{% endif %}
+      {{ team_tile(t) }}
+      <span class="name">{{ t.name }}</span>
+      <span class="small muted">{{ t.students }} student{{ '' if t.students == 1 else 's' }} · <span class="room-id">{{ t.code }}</span></span>
+      {% if t.my_role == 'owner' %}<span class="badge owner">Owner</span>{% endif %}
+    </a>
+  {% endfor %}
+</div>
+{% else %}
+  <div class="empty">{{ 'Create your first classroom above.' if current_user.role == 'instructor' else 'You have not joined any classroom yet.' }}</div>
+{% endif %}
+{% endblock %}
